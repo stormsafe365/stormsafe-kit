@@ -14360,6 +14360,16 @@ function dimElevSVG(faceW, wallH, peakH, isGable, items, gchFront, frontSide, cl
   var wrapFoot=foot.filter(function(q){ return q.wA>0||q.wB>0; }); // wrap-around lean-tos on this wall: one "wrap length" bar each
   mB+=26*wrapFoot.length;
   var sorted=items.slice().sort(function(a,b){return a.x-b.x;});
+  // Stacked openings (11-30c, owner 11/30/26: windows over windows on a lean-to eave): openings that overlap side to side
+  // can't share one dimension chain - their edges made 0'3" slivers with labels on top of each other. Each goes on its own
+  // chain row, the lowest openings first (LOWER / UPPER, drawn below). Nothing stacked = one row = exactly as before.
+  var tiers=[], TG=40;
+  sorted.slice().sort(function(a,b){ return ((a.yo||0)-(b.yo||0))||(a.x-b.x); }).forEach(function(it){
+    for(var t=0;t<tiers.length;t++){ if(!tiers[t].some(function(o2){ return it.x<o2.x+o2.w-0.01 && o2.x<it.x+it.w-0.01; })){ tiers[t].push(it); return; } }
+    tiers.push([it]);
+  });
+  if(!tiers.length) tiers=[[]];
+  mB+=TG*(tiers.length-1);
   // GCH eave (owner 11/25/26): x.enc = the enclosed bay {a, b} - its edges join the chain, the open bay reads "open", and it
   // gets its own "8' enclosed" bar under the overall when openings split it (11-25a).
   var enc=x.enc||null, encSplit=!!(enc && sorted.some(function(it){ return it.x+it.w>enc.a+0.01 && it.x<enc.b-0.01; }));
@@ -14424,12 +14434,39 @@ function dimElevSVG(faceW, wallH, peakH, isGable, items, gchFront, frontSide, cl
   //      (dimElevSVG.notes, read by dimSpacingPageHTML's card()).
   // There is no backing rectangle: nothing is ever painted over an opening.
   var blocks=[]; // px boxes {x0,x1,y0,y1} a footprint label must stay clear of — blocks[0..opN) are the openings (the hard rule)
+  // Each opening's box + its W×H label box; then each sill label goes where it is clear of the OTHER openings, their labels
+  // and the sills already placed (11-30c, owner 11/30/26: a window stacked over another put its "sill" halfway down - on top
+  // of the lower window and its label). Preference: halfway between grade and the sill (as always), just under its own
+  // window, beside it (right, then left) at its sill; none clear -> just under it when there is room, else halfway.
+  var _ob=[], _sl=[], _sb=[];
   sorted.forEach(function(it){
-    var yo=it.yo||0; blocks.push({x0:X(it.x),x1:X(it.x+it.w),y0:Y(yo+it.h),y1:Y(yo)});
+    var yo=it.yo||0, r={x0:X(it.x),x1:X(it.x+it.w),y0:Y(yo+it.h),y1:Y(yo)};
     // its W×H label as the opening loop below draws it — a narrow door's text is wider than its rectangle
     var lf=((typeof dimUnitsIn==='function'&&dimUnitsIn())||(it.type==='fo'&&it.dispUnit==='in'))?_dimIn:_dimFtIn, ln=(lf(it.w)+'×'+lf(it.h)).length, ls=(it.w*s<56)?8:9.5, lb=(it.h*s>=26)?Y(yo+it.h)+13:Y(yo+it.h)+it.h*s/2+3, lcx=X(it.x+it.w/2);
-    blocks.push({x0:lcx-ln*ls*0.3-2,x1:lcx+ln*ls*0.3+2,y0:lb-ls,y1:lb+3});
-    if(yo>0.1){ var scx=X(it.x+it.w/2), scy=(Y(0)+Y(yo))/2; blocks.push({x0:scx-28,x1:scx+28,y0:scy-6,y1:scy+8}); } // its sill label
+    _ob.push([r,{x0:lcx-ln*ls*0.3-2,x1:lcx+ln*ls*0.3+2,y0:lb-ls,y1:lb+3},lf]);
+  });
+  function _sHit(b,k){
+    for(var j=0;j<_ob.length;j++){ if(j===k) continue; for(var m=0;m<2;m++){ var q=_ob[j][m]; if(b.x0<q.x1&&b.x1>q.x0&&b.y0<q.y1&&b.y1>q.y0) return true; } }
+    for(var j2=0;j2<_sb.length;j2++){ var q2=_sb[j2]; if(q2&&b.x0<q2.x1&&b.x1>q2.x0&&b.y0<q2.y1&&b.y1>q2.y0) return true; }
+    return false;
+  }
+  sorted.forEach(function(it,k){
+    var yo=it.yo||0; _sl[k]=null; _sb[k]=null; if(!(yo>0.1)) return;
+    var scx=X(it.x+it.w/2), scy=(Y(0)+Y(yo))/2, tw=_tw('sill '+_ob[k][2](yo),8.5), by=Y(yo), room=(Y(0)-by>=16);
+    var t0={x0:scx-tw/2,x1:scx+tw/2,y0:scy-4,y1:scy+5};
+    if(!_sHit(t0,k)){ _sb[k]=t0; return; }
+    var c=[], xr=X(it.x+it.w), xl=X(it.x);
+    if(room) c.push({x:scx,y:by+11,a:'middle',b:{x0:scx-tw/2,x1:scx+tw/2,y0:by+4,y1:by+13}});
+    c.push({x:xr+4,y:by-2,a:'start',b:{x0:xr+3,x1:xr+5+tw,y0:by-9,y1:by}});
+    c.push({x:xl-4,y:by-2,a:'end',b:{x0:xl-5-tw,x1:xl-3,y0:by-9,y1:by}});
+    var pick=null; c.some(function(q){ if(q.b.x0>=2&&q.b.x1<=VW-2&&!_sHit(q.b,k)){ pick=q; return true; } return false; });
+    if(!pick&&room) pick=c[0];
+    if(pick){ _sl[k]=pick; _sb[k]=pick.b; } else _sb[k]=t0;
+  });
+  sorted.forEach(function(it,k){
+    var yo=it.yo||0; blocks.push(_ob[k][0], _ob[k][1]);
+    if(yo>0.1){ if(_sl[k]) blocks.push({x0:_sl[k].b.x0-2,x1:_sl[k].b.x1+2,y0:_sl[k].b.y0-2,y1:_sl[k].b.y1+2}); // its sill label
+      else { var scx=X(it.x+it.w/2), scy=(Y(0)+Y(yo))/2; blocks.push({x0:scx-28,x1:scx+28,y0:scy-6,y1:scy+8}); } }
   });
   var opN=blocks.length;
   if(clr&&isGable&&!x.prof){ var ccy=Y(Math.min(clr.center,peak)); blocks.push({x0:X(faceW/2)-72,x1:X(faceW/2)+72,y0:ccy-2,y1:ccy+12}); } // Center clearance label
@@ -14564,14 +14601,14 @@ function dimElevSVG(faceW, wallH, peakH, isGable, items, gchFront, frontSide, cl
   // openings: outlined rectangle in the kind colour, faint hatch, W×H label
   // (+ sill). Framed openings can opt into inch labels (display only — the
   // spacing chain, overall and leg height below always stay in feet-inches).
-  sorted.forEach(function(it){
+  sorted.forEach(function(it,_k){
     var yo=it.yo||0, fo=(it.type==='fo'), k=DIM_K[it.type]?it.type:'fo', col=DIM_K[k];
     var rx=X(it.x), ry=Y(yo+it.h), rw=it.w*s, rh=it.h*s, _f=((typeof dimUnitsIn==='function'&&dimUnitsIn())||(fo&&it.dispUnit==='in'))?_dimIn:_dimFtIn; // #dim-units (11/9/26)
     o+='<rect x="'+rx+'" y="'+ry+'" width="'+rw.toFixed(1)+'" height="'+rh.toFixed(1)+'" fill="url(#'+id+k+')" stroke="'+col+'" stroke-width="1.1"'+(fo?' stroke-dasharray="5 3"':'')+'/>';
     if(it.type==='win') o+='<line x1="'+(rx+rw/2).toFixed(1)+'" y1="'+ry+'" x2="'+(rx+rw/2).toFixed(1)+'" y2="'+(ry+rh).toFixed(1)+'" stroke="'+col+'" stroke-opacity=".45" stroke-width=".8"/><line x1="'+rx+'" y1="'+(ry+rh/2).toFixed(1)+'" x2="'+(rx+rw).toFixed(1)+'" y2="'+(ry+rh/2).toFixed(1)+'" stroke="'+col+'" stroke-opacity=".45" stroke-width=".8"/>';
     if(it.type==='wtd') o+='<circle cx="'+(rx+rw*.8).toFixed(1)+'" cy="'+(ry+rh*.55).toFixed(1)+'" r="'+Math.max(1.5,s*.12).toFixed(1)+'" fill="'+col+'"/>';
     o+=_dimT(rx+rw/2, (rh>=26)?ry+13:ry+rh/2+3, _f(it.w)+'×'+_f(it.h), {anchor:'middle',size:(rw<56?8:9.5),weight:500,fill:DIM_C.text});
-    if(yo>0.1) o+=_dimT(rx+rw/2, (Y(0)+Y(yo))/2+3, 'sill '+_f(yo), {anchor:'middle',size:8.5});
+    if(yo>0.1) o+=_sl[_k]?_dimT(_sl[_k].x, _sl[_k].y, 'sill '+_f(yo), {anchor:_sl[_k].a,size:8.5}):_dimT(rx+rw/2, (Y(0)+Y(yo))/2+3, 'sill '+_f(yo), {anchor:'middle',size:8.5}); // placed clear (11-30c)
   });
   if(enc){ // GCH eave (owner 11/25/26, 11-25b): where the partition stands, which bay is enclosed and which is open
     var _bx=(enc.a>0.01)?enc.a:((enc.b<faceW-0.01)?enc.b:null), _openLeft=(enc.a>0.01);
@@ -14586,22 +14623,26 @@ function dimElevSVG(faceW, wallH, peakH, isGable, items, gchFront, frontSide, cl
     if(_ob-_oa>0.5) o+=_dimT(X((_oa+_ob)/2), _ty, 'OPEN (CARPORT)', {anchor:'middle',size:9,weight:600,fill:DIM_C.dim,ls:1});
   }
   o+=ltLab; // lean-to footprint labels on top of the openings
-  // dimension chain: corner → opening edges → corner, then the overall
-  var dy=gy+18, stops=[0];
-  sorted.forEach(function(it){ stops.push(it.x); stops.push(it.x+it.w); }); stops.push(faceW); if(enc){ stops.push(enc.a); stops.push(enc.b); }
+  // dimension chain: corner → opening edges → corner, then the overall. Stacked openings: one chain per tier (above), LOWER
+  // first, each captioned at its left end (11-30c); one tier = exactly as before.
+  tiers.forEach(function(tier,ti){
+  var dy=gy+18+TG*ti, stops=[0];
+  tier.forEach(function(it){ stops.push(it.x); stops.push(it.x+it.w); }); stops.push(faceW); if(enc&&!ti){ stops.push(enc.a); stops.push(enc.b); }
   stops=stops.filter(function(v,i,a){return a.indexOf(v)===i;}).sort(function(a,b){return a-b;});
-  if(sorted.length||enc){
+  if(tier.length||(enc&&!ti)){
+    if(tiers.length>1) o+=_dimT(X(stops[0])-6, dy+3, ti?(tiers.length>2?'UPPER '+ti:'UPPER'):'LOWER', {anchor:'end',size:8,weight:600,fill:DIM_C.dim,ls:.8});
     o+='<line x1="'+X(stops[0])+'" y1="'+dy.toFixed(1)+'" x2="'+X(stops[stops.length-1])+'" y2="'+dy.toFixed(1)+'" stroke="'+DIM_C.line+'" stroke-width="1"/>';
     stops.forEach(function(t){ o+='<line x1="'+X(t)+'" y1="'+(dy-4).toFixed(1)+'" x2="'+X(t)+'" y2="'+(dy+4).toFixed(1)+'" stroke="'+DIM_C.line+'" stroke-width="1"/>'; });
     var lastBelow=[-1e9,-1e9]; // right edge of the last label on each of the two rows under the line
     for(var i=0;i<stops.length-1;i++){
       var a=stops[i], b=stops[i+1], d=b-a; if(d<1/192) continue; // every gap down to 1/8": the chain adds up to the wall (10/6/26)
-      var inside=sorted.some(function(it){ return it.x<=a+0.01 && it.x+it.w>=b-0.01; }), wpx=(b-a)*s, lab=_dimFtIn(d)+((enc&&!inside)?(((a+b)/2<enc.a||(a+b)/2>enc.b)?' open':((Math.abs(a-enc.a)<0.02&&Math.abs(b-enc.b)<0.02)?' enclosed':'')):''), cx=X((a+b)/2), ly=dy-5;
+      var inside=tier.some(function(it){ return it.x<=a+0.01 && it.x+it.w>=b-0.01; }), wpx=(b-a)*s, lab=_dimFtIn(d)+((enc&&!inside)?(((a+b)/2<enc.a||(a+b)/2>enc.b)?' open':((Math.abs(a-enc.a)<0.02&&Math.abs(b-enc.b)<0.02)?' enclosed':'')):''), cx=X((a+b)/2), ly=dy-5;
       if(wpx<24){ var half=lab.length*2.5+2, row=(cx-half>=lastBelow[0]+3)?0:1; ly=dy+13+row*11; lastBelow[row]=cx+half; } // narrow gaps: labelled below the line, a second row when two would touch
       o+=_dimT(cx, ly, lab, {anchor:'middle',size:wpx<24?8.5:9,weight:inside?500:400,fill:inside?DIM_C.text:DIM_C.dim});
     }
   }
-  var dy2=(sorted.length||enc)?gy+52:gy+24;
+  });
+  var dy2=(sorted.length||enc)?gy+52+TG*(tiers.length-1):gy+24;
   o+='<line x1="'+X(0)+'" y1="'+dy2.toFixed(1)+'" x2="'+X(faceW)+'" y2="'+dy2.toFixed(1)+'" stroke="'+DIM_C.line+'" stroke-width="1"/>'+
      '<line x1="'+X(0)+'" y1="'+(dy2-5).toFixed(1)+'" x2="'+X(0)+'" y2="'+(dy2+5).toFixed(1)+'" stroke="'+DIM_C.line+'" stroke-width="1"/>'+
      '<line x1="'+X(faceW)+'" y1="'+(dy2-5).toFixed(1)+'" x2="'+X(faceW)+'" y2="'+(dy2+5).toFixed(1)+'" stroke="'+DIM_C.line+'" stroke-width="1"/>';
@@ -16360,7 +16401,7 @@ async function printContract(){
   // gables side by side + each eave full width; B = the eaves side by side too (tall / short buildings). The one that
   // shows the pictures bigger wins; when it would not fit, all four are drawn at the same smaller width (centred, never
   // under 50%) instead of the Left Eave going on a page alone.
-  var _CT_H=780, _cgS=1, _cgSide=false;
+  var _CT_H=740, _cgS=1, _cgSide=false; // 11-30c: the page footer now shares this sheet (no floor plan after the views)
   if(_cgF&&_cgB&&_cgR&&_cgL){
     var _cgE=_ctPair(_cgR,_cgL), _gA=Math.min(_cgF.ar,_cgB.ar), _eA=Math.min(_cgE[0].ar,_cgE[1].ar);
     var _sA=Math.min(1,_CT_H/(346/_gA+716/_cgR.ar+716/_cgL.ar)), _sB=Math.min(1,_CT_H/(346/_gA+346/_eA));
@@ -16383,26 +16424,7 @@ async function printContract(){
     // + header) so RIGHT EAVE shows the right wall image (imgs3D.left) and vice versa.
     (_cgSide?'<div class="c-views-grid">':'')+'<div class="c-view"'+(_cgSide?'':' style="margin-top:10px"')+'><div class="c-view-hdr">Right Eave</div><div class="c-view-body">'+_ctv(svgRight, 'left', eAsp, _cgR, _cgS)+'</div></div>'+
     '<div class="c-view"'+(_cgSide?'':' style="margin-top:10px"')+'><div class="c-view-hdr">Left Eave</div><div class="c-view-body">'+_ctv(svgLeft, 'right', eAsp, _cgL, _cgS)+'</div></div>'+(_cgSide?'</div>':'')+
-    '<div class="c-floorplan" style="margin-top:10px">'+
-      '<div class="c-floorplan-hdr">Top-Down Floor Plan</div>'+
-      '<div class="c-floorplan-body">'+floorPlanSVG+'</div>'+
-    '</div>'+
-    '<div class="c-sec" style="margin-top:8px">'+
-    '<div class="c-sec-title">Legends</div>'+
-    '<div class="c-legends">'+
-      '<div class="c-legend"><span class="code" style="color:#c4421e;border-color:#c4421e;background:#fff7ed">C1</span> Garage Door</div>'+
-      '<div class="c-legend"><span class="code" style="color:#c4421e;border-color:#c4421e">C2</span> Garage Door Frameout</div>'+
-      '<div class="c-legend"><span class="code" style="color:#1d4ed8;border-color:#1d4ed8;background:#dbeafe">C3</span> Walk-In Door</div>'+
-      '<div class="c-legend"><span class="code" style="color:#1d4ed8;border-color:#1d4ed8">C4</span> Walk-In Door Frameout</div>'+
-      '<div class="c-legend"><span class="code" style="color:#15803d;border-color:#15803d;background:#dcfce7">C5</span> Window</div>'+
-      '<div class="c-legend"><span class="code" style="color:#15803d;border-color:#15803d">C6</span> Window Frameout</div>'+
-      '<div class="c-legend"><span class="code" style="color:#4b5563;border-color:#4b5563">C7</span> Open Wall</div>'+
-      '<div class="c-legend"><span class="code" style="color:#111827;border-color:#111827">C8</span> Closed Wall</div>'+
-      '<div class="c-legend"><span class="code" style="color:#111827;border-color:#111827">C9</span> Distance</div>'+
-      '<div class="c-legend"><span class="code" style="color:#111827;border-color:#111827">C10</span> Utility Storage Length</div>'+
-      '<div class="c-legend"><span class="code" style="color:#111827;border-color:#111827">C</span> Cupola</div>'+
-    '</div>'+
-    '</div>'+
+    // (11-30c: the Top-Down Floor Plan + Legends are replaced by the Dimensioned Layout & Spacing pages, right after this page)
     _footer(2, TOTAL_PAGES)+
     '</div>';
 
@@ -16599,8 +16621,7 @@ async function printContract(){
   var fullDoc = '<!DOCTYPE html><html><head><meta charset="UTF-8">'+
     '<title>&nbsp;</title>'+
     '<style>'+CSS+'</style></head><body>'+
-    page1+pageViews+page2+page3+page4+
-    ((G('pdf-dims')&&G('pdf-dims').checked) ? dimSpacingPageHTML() : '')+
+    page1+pageViews+(function(){ var d=dimSpacingPageHTML(); return d?d+'<div style="page-break-after:always;break-after:page;height:0"></div>':''; })()+page2+page3+page4+ // 11-30c: the spacing pages always, right after the views
     (_rvSumPage?'<div class="page">'+_header('Change Summary','')+rvSummaryHTML({doc:_ssRvDoc, origTot:_rvOrigTot, revTot:tot-addDiscAmountPrint})+_footer(5, TOTAL_PAGES)+'</div>':'')+
     (_cc?'<div class="page">'+_header('Conditional Clause','Addendum A')+
       '<div class="c-cond-intro">This Addendum is part of Purchase Agreement <strong>'+orderNum+'</strong> between <strong>StormSafe Steel</strong> ("Seller") and <strong>'+_esc(cn)+'</strong> ("Buyer") for the '+W+'\' &times; '+L+'\' &times; '+H+'\' building at '+_esc((siteStreet?siteStreet+', ':'')+cityLine)+'.</div>'+

@@ -14550,10 +14550,15 @@ function dimElevSVG(faceW, wallH, peakH, isGable, items, gchFront, frontSide, cl
   // peak above a gable: the CCI handbook figure where there is one, else the
   // geometric ridge (H + W/2 · pitch/12)
   if(isGable&&!x.prof) o+=_dimT(X(faceW/2), Y(peak)-10, _dimPeakTxt(clr,peak,x.pitch), {anchor:'middle',size:10});
-  // CCI centre clearance: dashed line across the interior, labelled approx.
+  // CCI centre clearance: a short dashed line AT THE CENTRE only, labelled approx. (owner 11/30/26: wall to wall "makes it seem
+  // like thats the clearance in the whole inside" - 11-30a). Inside the roof at that height, at most 15% of the wall each side.
   if(clr&&isGable&&!x.prof){
     var cy=Y(Math.min(clr.center,peak));
-    o+='<line x1="'+X(0)+'" y1="'+cy+'" x2="'+X(faceW)+'" y2="'+cy+'" stroke="'+DIM_C.orange+'" stroke-width="1" stroke-dasharray="5 3"/>';
+    var _ch=Math.min(clr.center,peak), _rise=Math.max(peak-wallH,0), _cx=X(faceW/2);
+    var _roofHalf=(_rise>0&&_ch>wallH)?((peak-_ch)/_rise)*(faceW/2)*s-4:faceW*s/2;
+    var _hw=Math.max(Math.min(_roofHalf, faceW*s*0.15), 10);
+    o+='<line x1="'+(_cx-_hw).toFixed(1)+'" y1="'+cy+'" x2="'+(_cx+_hw).toFixed(1)+'" y2="'+cy+'" stroke="'+DIM_C.orange+'" stroke-width="1.2" stroke-dasharray="5 3"/>';
+    if(cy-Y(peak)>6) o+='<line x1="'+_cx+'" y1="'+(cy-4).toFixed(1)+'" x2="'+_cx+'" y2="'+(cy+1).toFixed(1)+'" stroke="'+DIM_C.orange+'" stroke-width="1.2"/>';
     o+=_dimT(X(faceW/2), cy+9, 'Center clearance ≈ '+_dimFtIn(clr.center), {anchor:'middle',size:9,weight:500,fill:DIM_C.orange});
   }
   // openings: outlined rectangle in the kind colour, faint hatch, W×H label

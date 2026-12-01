@@ -6671,12 +6671,23 @@ function lrStorageLookup(l,h){
 // VIEW + paperwork only — gAddEndWall() below never reads any of this, so the
 // depth / end / width can't move the price (Sensei + IdeaRoom: position- and
 // storage-width-independent). The 3D host draws the wall from aewSpec().
-// End Storage depth = a FRAME LINE: trusses stand at k·S from the FRONT gable
-// (getTrussPositions; the 3D frames the same way, short last bay at the back),
-// so a back-end room is L − k·S deep and a front-end room k·S deep, from one
-// bay up to L − one bay.
+// End Storage depth (owner 12/1/26, 12-01b - Kevin Marks 40x85x16 at 4′ OC: Sensei offers 60′, we offered 57′ / 61′):
+// Sensei's depths are k·S measured from the STORAGE'S OWN END (4, 8, 12 … at 4′ OC), one bay up to L − one bay. The
+// 3D gives a partition off the front-measured frame grid its own frame (geometry.ts storagePartition / bentZs). Front
+// storage, and back storage on a length that is a multiple of the OC, get the same list as before.
 var AEW_DEFAULT_FT=10;
 function aewDepthOptions(L, S, end){
+  var out=[];
+  if(!(L>0) || !(S>0)) return out;
+  for(var t=S; t<=L-S+0.001; t+=S){
+    var d=Math.round(t*100)/100;
+    if(out.indexOf(d)<0) out.push(d);
+  }
+  return out;
+}
+// The list before 12-01b (back end = L − k·S, frame lines measured from the FRONT gable): a depth a saved quote holds
+// from it stays as saved (aewPopulate), and a quote saved with no position reopens at its default, as it always has.
+function aewDepthOptionsPrev(L, S, end){
   var out=[];
   if(!(L>0) || !(S>0)) return out;
   for(var t=S; t<L-0.01; t+=S){
@@ -6714,7 +6725,7 @@ var _aewMoved=''; // rep note when a length / OC change moved the depth or width
 // same value. The rep note only names a move of the field the current storage
 // type actually uses (Depth for End Storage, Width for Left / Right) — the
 // hidden one snaps silently.
-function aewPopulate(wantD, wantW){
+function aewPopulate(wantD, wantW, legacyDefault){
   var dSel=G('aew-depth'), wSel=G('aew-width');
   if(!dSel || !wSel) return;
   var L=parseInt(G('bl')&&G('bl').value)||0, W=parseInt(G('bw')&&G('bw').value)||0;
@@ -6736,7 +6747,13 @@ function aewPopulate(wantD, wantW){
     else pick=dflt(opts);
     sel.value=String(pick);
   }
-  fill(dSel, aewDepthOptions(L, S, end), wantD, aewDefaultDepth,
+  // 12-01b: a depth from the old back grid (a saved quote / the depth shown now) stays - an extra option, no snap - so a
+  // saved quote reopens exactly as sold; a quote saved with no position (legacyDefault) reopens at the old default.
+  var dOpts=aewDepthOptions(L, S, end), dOld=aewDepthOptionsPrev(L, S, end);
+  var dPrev=parseFloat((wantD!=null&&wantD!=='')?String(wantD):dSel.value);
+  if(!(dPrev>0) && legacyDefault){ dPrev=aewDefaultDepth(dOld); if(dPrev>0) dSel.innerHTML='<option value="'+dPrev+'"></option>', dSel.value=String(dPrev); }
+  if(dPrev>0 && dOpts.indexOf(dPrev)<0 && dOld.indexOf(dPrev)>=0) dOpts=dOpts.concat([dPrev]).sort(function(a,b){ return a-b; });
+  fill(dSel, dOpts, wantD, aewDefaultDepth,
        function(d){ return d+'′ '+(end==='front'?'from the front':'from the back')+' · '+(L-d)+'′ main room'; }, 'Depth', mode==='yes');
   fill(wSel, aewWidthOptions(W), wantW, function(o){ return aewNearest(o, AEW_DEFAULT_FT); },
        function(x){ return x+'′ wide · '+(W-x)+'′ main room'; }, 'Width', mode==='left'||mode==='right');
@@ -13062,7 +13079,7 @@ function _restoreQuoteDataImpl(data, opts){
     if(f['aew-end']===undefined){ var _aeE=G('aew-end'); if(_aeE) _aeE.value='back'; }
     if(f['aew-depth']===undefined){ var _aeD=G('aew-depth'); if(_aeD) _aeD.value=''; }
     if(f['aew-width']===undefined){ var _aeW=G('aew-width'); if(_aeW) _aeW.value=''; }
-    aewPopulate(f['aew-depth'], f['aew-width']);
+    aewPopulate(f['aew-depth'], f['aew-width'], f['aew-depth']===undefined); // 12-01b: no saved depth -> the old default spot
     // No saved position at all (saved before 10/1/26): drawn at the default, but
     // the quote / contract / text quote don't print a position nobody chose.
     var _aeM=G('add-end-wall');

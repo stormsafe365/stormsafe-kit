@@ -437,6 +437,7 @@ body{font-family:var(--b),Arial,sans-serif;background:var(--d);font-size:14px;co
     <select id="sheeting-upgrade" onchange="rc()">
       <option value="standard">Standard (29GA walls / 26GA roof — FL standard)</option>
       <option value="upgrade">Full 26 Gauge walls (+10% of subtotal)</option>
+      <option value="caincl" hidden disabled>26GA included — CA order placed before 8/10/26 (no charge)</option>
     </select>
   </div>
   <div class="row" id="framing-row"><label>Framing Gauge</label>
@@ -9380,8 +9381,9 @@ function rcManual(){
   // Same published snapshot as rc() (textQuote / printQuote / printContract read
   // it). No engine sheeting in INPUT mode: the 26GA wording follows the rep's
   // sheeting select. Line amounts: the manual rows (manualLineItems) + adjP.
-  window._qTotals=Object.assign({mode:'input', manual:true, holdP:0, depPct:(window._depPct||17), preSheetSub:null, sheetFree:false, sheetUpgrade:0,
-    sheet26:((G('btype')&&G('btype').value==='widespan')||(G('sheeting-upgrade')&&G('sheeting-upgrade').value==='upgrade')),
+  var _caInclI=caIncl26(); // 12-02a: CA 26GA included as ordered before 8/10/26
+  window._qTotals=Object.assign({mode:'input', manual:true, holdP:0, depPct:(window._depPct||17), preSheetSub:null, sheetFree:_caInclI, sheetUpgrade:0,
+    sheet26:((G('btype')&&G('btype').value==='widespan')||(G('sheeting-upgrade')&&G('sheeting-upgrade').value==='upgrade')||_caInclI),
     adjP:adjP, sidePanelP:sp}, M, pl);
   G('dlbl').textContent='Discount ('+disc+'%)';
   G('tlbl').textContent=agEx?'Sales Tax (EXEMPT)':'Sales Tax ('+tax+'%)';
@@ -9638,6 +9640,18 @@ function gHold(){
 // added under the lock crosses the threshold exactly as it would have at sale.
 // 0 unless PriceLock.on, so new quotes compare today's price exactly as before.
 function gThrAdj(){ return (window.PriceLock&&window.PriceLock.on)?gHold():0; }
+// 12-02a (owner 12/2/26, James Woods SS-2026-62516): a CA order placed before CA's 8/10/26 change had 26GA walls + roof
+// INCLUDED. Sheeting choice 'caincl' = "26GA included — CA order placed before 8/10/26 (no charge)": 26GA at $0, printed like
+// the free 26GA. Offered ONLY on a reopened saved CA quote while its price holds (PriceLock.on) - never on a new quote, a
+// Duplicate or "today's pricing" (a saved pick falls back to Standard there: never turned into a paid pick).
+function caInclOK(){ var bt=((G('btype')||{}).value)||''; return ACTIVE_MFR==='CA' && bt!=='widespan' && bt!=='fslean' && !!(window.PriceLock&&PriceLock.on); }
+function caIncl26(){
+  var su=G('sheeting-upgrade'); if(!su) return false;
+  var ok=caInclOK(), o=su.querySelector('option[value="caincl"]');
+  if(su.value==='caincl' && !ok) su.value='standard';
+  if(o){ o.hidden=!ok; o.disabled=!ok; }
+  return su.value==='caincl';
+}
 // Customer-facing rows for the held amount: one row per identified cause
 // ("Side frames (as originally quoted)"), the rest as "Pricing as originally
 // quoted". The rows always add up to gHold().
@@ -10018,9 +10032,10 @@ function rc(){
   // thrPre: the price the $10k thresholds and the 10% upgrade are measured on
   // (= preSheetSub, plus the held difference on a reopened quote — gThrAdj()).
   var thrPre=preSheetSub+gThrAdj();
-  var sheetFree=(ACTIVE_MFR!=='CA' && thrPre>=(window._freeThresh||10000) && bt3!=='widespan' && bt3!=='fslean');
+  var caIncl=caIncl26(); // 12-02a: CA 26GA included as ordered before 8/10/26 (reopened saved quote only) - free, never a 10% line
+  var sheetFree=caIncl || (ACTIVE_MFR!=='CA' && thrPre>=(window._freeThresh||10000) && bt3!=='widespan' && bt3!=='fslean');
   var _su=G('sheeting-upgrade');
-  if(sheetFree){
+  if(sheetFree && !caIncl){
     // Remember what the rep had BEFORE the free auto-upgrade kicked in, so it can
     // be put back if the build drops under the threshold again. A quote reopened
     // while already free counts as auto (the select is locked while free).
@@ -10042,7 +10057,7 @@ function rc(){
   }
   // sheetFree buildings: ZERO charge. Under $10k manual upgrade: +10% of base.
   var sheetUpgrade=(!sheetFree && G('sheeting-upgrade').value==='upgrade' && bt3!=='widespan') ? thrPre*0.10 : 0;
-  var sfnEl=G('sheeting-free-note'); if(sfnEl) sfnEl.classList.toggle('hidden',!sheetFree);
+  var sfnEl=G('sheeting-free-note'); if(sfnEl){ sfnEl.classList.toggle('hidden',!sheetFree); if(sfnEl.dataset.freeHtml===undefined) sfnEl.dataset.freeHtml=sfnEl.innerHTML; var _sfH=caIncl?'✓ 26-Gauge walls + roof included — CA order placed before 8/10/26 (no charge)':sfnEl.dataset.freeHtml; if(sfnEl.innerHTML!==_sfH) sfnEl.innerHTML=_sfH; } // 12-02a
   var fsN=G('fs-note');
   if(fsN){
     var fsMsgs=[];
@@ -10254,7 +10269,7 @@ function rc(){
   // Update sheeting text in summary panel
   var bt2s=G('btype').value;
   var sheetFreeS=!!window._sheetFree;
-  var sheetTxt=bt2s==='widespan'?'26 Gauge':(G('sheeting-upgrade').value==='upgrade'?(sheetFreeS?'26 Gauge (Free — base ≥$10k)':'26 Gauge (Upgraded)'):'29GA walls / 26GA roof');
+  var sheetTxt=bt2s==='widespan'?'26 Gauge':(G('sheeting-upgrade').value==='caincl'?'26 Gauge (Included — CA order before 8/10/26)':G('sheeting-upgrade').value==='upgrade'?(sheetFreeS?'26 Gauge (Free — base ≥$10k)':'26 Gauge (Upgraded)'):'29GA walls / 26GA roof');
   var ssEl=G('ssheeting'); if(ssEl) ssEl.textContent=bt2s?sheetTxt:'—';
   G('pds').textContent=da?('-'+fC(da)):'—';
   G('pad').textContent=sub?fD(ad):'—';
@@ -10375,7 +10390,7 @@ function sy(){
   G('sframing').textContent=bt2?(fuVal2==='12'?'12 Gauge (Upgraded)':'14 Gauge'):'—';
   var sheetUpgVal=G('sheeting-upgrade').value;
   var sheetFreeD=!!window._sheetFree;
-  var sheetDisplay=bt2==='widespan'?'26 Gauge':(sheetUpgVal==='upgrade'?(sheetFreeD?'26 Gauge (Free ✓)':'26 Gauge (Upgraded)'):'29GA walls / 26GA roof');
+  var sheetDisplay=bt2==='widespan'?'26 Gauge':(sheetUpgVal==='caincl'?'26 Gauge (Included — CA order before 8/10/26)':sheetUpgVal==='upgrade'?(sheetFreeD?'26 Gauge (Free ✓)':'26 Gauge (Upgraded)'):'29GA walls / 26GA roof');
   G('ssheeting').textContent=bt2?sheetDisplay:'—';
   var rcEl=G('cr');
   G('src').textContent=(rcEl.value&&rcEl.selectedIndex>0)?rcEl.options[rcEl.selectedIndex].text.split('(')[0].split('—')[0].trim():'—';
@@ -12189,6 +12204,7 @@ function collectQuoteData(){
   // save that does not comply is grandfathered on reopen, as pbRule.
   data.overrides = { fu14:!!window._fu14Ovr, imp:!!window._impOvr, lap:!!window._lapOvr, ns:!!window._nsOvr, pbRule:1, cpOnce:1, book1012:1, oc170Rule:1, ca170Rule:1, com12Rule:1, orangeLap:1, conn3260:1, lapVert:1, lean12ga:1, frtSep:1, wideLean:1, insulLean:1,
     grand:{ fu14:!!(_gf.fu14&&window._fu14Ovr), imp:!!(_gf.imp&&window._impOvr), lap:!!(_gf.lap&&window._lapOvr), ns:!!(_gf.ns&&window._nsOvr) } };
+  var _suC=G('sheeting-upgrade'); if(_suC && _suC.value==='caincl') data.overrides.ca26Incl=1; // 12-02a: 26GA included as ordered (CA, before 8/10/26)
   data.sessionEdits = (window._sessionEdits||[]).map(function(e){ return {kind:e.kind, tbl:e.tbl, r:e.r, c:e.c, k:e.k, key:e.key, val:e.val}; });
 
   return data;
@@ -13339,7 +13355,7 @@ async function printQuote(){
   var fuValP=G('framing-upgrade')?G('framing-upgrade').value:'14';
   var framingGA=fuValP==='12'?'12 Gauge':'14 Gauge';
   var sheetFreeGA=!!T.sheetFree; // the screen's free-26GA decision
-  var sheetGA=bt2==='widespan'?'26-Gauge':(G('sheeting-upgrade').value==='upgrade'?(sheetFreeGA?'26-Gauge (Included)':'26-Gauge'):'29GA / 26GA roof');
+  var sheetGA=bt2==='widespan'?'26-Gauge':((G('sheeting-upgrade').value==='upgrade'||G('sheeting-upgrade').value==='caincl')?(sheetFreeGA?'26-Gauge (Included)':'26-Gauge'):'29GA / 26GA roof');
 
   // Plans
   var plansHTML='';
@@ -15250,7 +15266,7 @@ async function printContract(){
   var _hasPermSvcC = (_permSvcAmtC > 0);
 
   var sheetFreeGA=!!T.sheetFree; // the screen's free-26GA decision
-  var sheetGA=bt2==='widespan'?'26-Gauge':(G('sheeting-upgrade').value==='upgrade'?(sheetFreeGA?'26-Gauge (Included)':'26-Gauge'):'29GA / 26GA roof');
+  var sheetGA=bt2==='widespan'?'26-Gauge':((G('sheeting-upgrade').value==='upgrade'||G('sheeting-upgrade').value==='caincl')?(sheetFreeGA?'26-Gauge (Included)':'26-Gauge'):'29GA / 26GA roof');
 
   var da=MC.da, ad=MC.ad;
   var ta=MC.ta, tot=MC.tot;

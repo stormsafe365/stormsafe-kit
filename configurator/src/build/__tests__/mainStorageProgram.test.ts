@@ -58,7 +58,7 @@ function grabFn(name: string): string {
 
 let code = '';
 for (const v of ['EC', 'LR_L', 'LR_STORAGE', 'LR_VERT_ADD', 'AEW_DEFAULT_FT', '_aewMoved', '_aewAdopted']) code += grabVar(v);
-for (const f of ['eBkt', 'ecLookup', 'lrStorageLookup', 'getTrussInfo', 'aewDepthOptions', 'aewWidthOptions', 'aewNearest', 'aewDefaultDepth',
+for (const f of ['eBkt', 'ecLookup', 'lrStorageLookup', 'getTrussInfo', 'aewDepthOptions', 'aewDepthOptionsPrev', 'aewWidthOptions', 'aewNearest', 'aewDefaultDepth',
   'aewPopulate', 'aewUnset', 'aewClearUnset', 'aewAdoptForPartitionOpenings', 'aewSpec', 'aewSig', 'aewLabel', 'aewEaveConflicts', 'gAddEndWall']) code += grabFn(f);
 code += `
 var ACTIVE_MFR='CCI';
@@ -110,6 +110,7 @@ type ElevSet = { right?: Elev[]; left?: Elev[]; partition?: Elev[] };
 type Setup = { w: number; l: number; h?: number; oc?: 4 | 5; btype?: string; aew?: string; end?: string; mfr?: string; vert?: boolean };
 type Ctx = {
   aewDepthOptions: (L: number, S: number, end: string) => number[];
+  aewDepthOptionsPrev: (L: number, S: number, end: string) => number[];
   aewWidthOptions: (W: number) => number[];
   aewDefaultDepth: (o: number[]) => number | null;
   aewNearest: (o: number[], want: number) => number | null;
@@ -135,10 +136,12 @@ describe('End Storage depth = frame lines (trusses at k·S from the front)', () 
     expect(ctx.aewDepthOptions(40, 4, 'front')).toEqual(range(4, 36, 4));
     expect(ctx.aewDepthOptions(40, 5, 'back')).toEqual(range(5, 35, 5));
   });
-  it('short last bay at the back: back-end depths are L − k·S, front-end depths k·S', () => {
-    // 42' at 4' OC: trusses 4..40 from the front (2' last bay at the back)
-    expect(ctx.aewDepthOptions(42, 4, 'back')).toEqual(range(6, 38, 4));
+  it("12-01b: depths are k·S from the storage's OWN end (Sensei), either end; the old back grid L − k·S stays for saved quotes", () => {
+    // 42' at 4' OC: Sensei offers 4, 8 … 36 from either end (Kevin Marks 40x85: 60' at the back)
+    expect(ctx.aewDepthOptions(42, 4, 'back')).toEqual(range(4, 36, 4));
     expect(ctx.aewDepthOptions(42, 4, 'front')).toEqual(range(4, 36, 4));
+    expect(ctx.aewDepthOptions(85, 4, 'back')).toContain(60);
+    expect(ctx.aewDepthOptionsPrev(42, 4, 'back')).toEqual(range(6, 38, 4)); // before 12-01b (frame lines from the front)
   });
   it('nothing to offer without a size', () => {
     expect(ctx.aewDepthOptions(0, 4, 'back')).toEqual([]);
@@ -183,10 +186,14 @@ describe('aewPopulate: defaults, keep a valid pick, snap an invalid one (with a 
     s = ctx.setSize({ w: 30, l: 48 });
     expect(s.depth).toBe('20'); // 48 - 20 = 28 is a truss line
     expect(s.moved).toBe('');
-    s = ctx.setSize({ w: 30, l: 42 }); // back depths are now 6, 10, 14, 18, 22 …
-    expect(s.depth).toBe('22'); // 18 / 22 tie → the larger
-    expect(s.moved).toContain('Depth moved from 20′ to 22′');
-    s = ctx.setSize({ w: 30, l: 42 }); // the next pass clears the note
+    s = ctx.setSize({ w: 30, l: 42 }); // 12-01b: back depths stay 4, 8 … 36 (k·S from the back end)
+    expect(s.depth).toBe('20');
+    expect(s.moved).toBe('');
+    ctx.pick('aew-depth', 36);
+    s = ctx.setSize({ w: 30, l: 38 }); // 4 … 32 now; 36 is on neither grid
+    expect(s.depth).toBe('32');
+    expect(s.moved).toContain('Depth moved from 36′ to 32′');
+    s = ctx.setSize({ w: 30, l: 38 }); // the next pass clears the note
     expect(s.moved).toBe('');
   });
   it('switching the end rebuilds the list for that end', () => {

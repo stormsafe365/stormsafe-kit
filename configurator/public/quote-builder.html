@@ -33,6 +33,10 @@ body{font-family:var(--b),Arial,sans-serif;background:var(--d);font-size:14px;co
 .row input:focus,.row select:focus{border-color:var(--t)}
 .row textarea{resize:none;height:50px}
 .row select option{background:var(--d4)}
+.ltoff-wrap{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-width:0} /* 12-03a: lean-to Starts At number + from the front / back pick */
+.ltoff-wrap .ltoff-in{flex:1 1 70px;min-width:70px}
+.ltoff-wrap .ltoff-ref{flex:0 0 auto;width:auto}
+body.s5-new .s5-card .row .ltoff-wrap .ltoff-ref{width:auto!important}
 .av{font-size:15px;font-weight:600;color:var(--t);padding:2px 0}
 .av[data-placeholder]:empty:before{content:attr(data-placeholder);color:var(--mt);font-style:italic}
 .flags{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 7px}
@@ -7418,13 +7422,36 @@ function ltWrapAddMissing(){
     aLT();
     var es=document.querySelectorAll('.lte.entry'), el=es[es.length-1], set=function(c,v){ var f=el.querySelector(c); if(f) f.value=String(v); };
     set('.lts',side); set('.ltw',tpl?tpl.w:12); set('.ltp',(tpl?tpl.p:2)+':12');
-    set('.ltl2',(side==='Left Eave'||side==='Right Eave')?L:W); set('.ltoff',0);
+    set('.ltl2',(side==='Left Eave'||side==='Right Eave')?L:W); set('.ltoff',0); set('.ltoff-in',0);
     updateLTHeightOptions(el);
     var hs=el.querySelector('.lth'), opts=hs?Array.prototype.map.call(hs.options,function(o){ return o.value; }):[];
     if(hs){ var want=tpl?String(tpl.h):opts[opts.length-1]; if(opts.indexOf(want)>=0) hs.value=want; }
     updateLTNote(el); refreshLTAccSizes(el);
   });
 }
+// 12-03a (owner 12/3/26, Kevin Marks 30x85x16 GCH: a 12x60 Left Eave lean-to lined up with the 60' enclosed back end - she
+// had to work out 85-60=25 herself): "Starts At" is typed from the front OR the back (eave lean-to) / from your left OR your
+// right corner (gable lean-to, standing outside facing that gable). The hidden .ltoff stays THE number every reader uses
+// (wraps, 3D, drawings, spacing pages): from the front / from your-left corner. "From the back" re-derives it on every pass
+// - host - min(length, host) - typed, never below 0 - so a back-anchored lean-to stays at the back when the building length,
+// the lean-to length or its side changes. "From the front" copies the typed number as is (older saves: identical).
+function ltOffSync(el){
+  if(!el||!el.querySelector) return;
+  var inp=el.querySelector('.ltoff-in'), off=el.querySelector('.ltoff'), ref=el.querySelector('.ltoff-ref');
+  if(!inp||!off) return;
+  var side=(el.querySelector('.lts')||{}).value||'', gable=(side==='Front Gable'||side==='Back Gable');
+  if(ref&&ref.options&&ref.options.length>1){
+    var tx=gable?['from your left corner','from your right corner']:['from the front','from the back'];
+    if(ref.options[0].text!==tx[0]){ ref.options[0].text=tx[0]; ref.options[1].text=tx[1]; }
+  }
+  var v=inp.value;
+  if(ref&&ref.value==='back'){
+    var host=parseFloat((G(gable?'bw':'bl')||{}).value)||0, ll=parseFloat((el.querySelector('.ltl2')||{}).value)||0;
+    v=String(+Math.max(0, host-Math.min(ll,host)-(parseFloat(inp.value)||0)).toFixed(4));
+  }
+  if(off.value!==v) off.value=v;
+}
+function ltOffSyncAll(){ document.querySelectorAll('.lte').forEach(function(el){ ltOffSync(el); }); }
 // Sensei's alert: a change that breaks a wrapped corner is undone. Snapshot =
 // the entry's fields at the last pricing pass while it was in an ACTIVE wrap.
 // Typed fields (Length, Starts At) price on every keystroke (oninput rc()), so
@@ -7432,7 +7459,7 @@ function ltWrapAddMissing(){
 // an edit keeps the snapshot it started from (_ltWrapPre, ltWrapTyping) and the
 // change event checks against THAT (verify 10/12/26: typing 45 into a wrapped
 // 40′ Left used to drop the wrap from the price with no alert).
-var LT_WRAP_SNAP=['.lts','.lt-type','.ltw','.ltl2','.ltoff','.lth','.ltp'];
+var LT_WRAP_SNAP=['.lts','.lt-type','.ltw','.ltl2','.ltoff','.lth','.ltp','.ltoff-in','.ltoff-ref']; // 12-03a: + the typed Starts At and its pick
 function ltWrapTyping(ctl){
   var el=ctl&&ctl.closest?ctl.closest('.lte'):null;
   if(el&&!el._ltWrapPre&&el._ltWrapSnap) el._ltWrapPre={snap:el._ltWrapSnap, ks:el._ltWrapKs||[]};
@@ -7448,6 +7475,7 @@ function _ltWrapLostTxt(wr, lost){
 }
 function ltWrapGuard(ctl){
   var el=ctl&&ctl.closest?ctl.closest('.lte'):null; if(!el) return false;
+  if(typeof ltOffSync==='function') ltOffSync(el); // 12-03a: a side / from-the-back change re-places the lean-to before the wrap check
   var pre=el._ltWrapPre; delete el._ltWrapPre;
   var snap=pre?pre.snap:el._ltWrapSnap, ks=pre?pre.ks:(el._ltWrapKs||[]);
   if(!snap) return false;
@@ -8902,8 +8930,10 @@ function aLT(){
     '</select></div>'+
     '<div class="row"><label>Length (ft)</label>'+
     '<input type="number" class="ltl2" placeholder="e.g. 30" min="10" max="300" oninput="ltWrapTyping(this);rc()" onchange="ltLenGuard(this)" style="border:1px solid #cbd5e1;border-radius:5px;padding:6px 8px;font-size:12px;color:#1C3557;font-weight:600;background:#fff;width:100%"></div>'+
-    '<div class="row lt-off-row" title="Only matters when the lean-to is shorter than the wall it sits on. Eave lean-to: feet from the front corner. Gable lean-to: feet from the corner on your left as you stand outside facing that gable (front gable: the left eave corner; back gable: the right eave corner)."><label>Starts At (ft from front / your-left corner)</label>'+
-    '<input type="number" class="ltoff" placeholder="0 = at the corner" min="0" step="1" oninput="ltWrapTyping(this);rc()" onchange="ltLenGuard(this)" style="border:1px solid #cbd5e1;border-radius:5px;padding:6px 8px;font-size:12px;color:#1C3557;font-weight:600;background:#fff;width:100%"></div>'+
+    '<div class="row lt-off-row" title="Only matters when the lean-to is shorter than the wall it sits on. Eave lean-to: feet from the front corner or from the back corner (pick which). Gable lean-to: feet from the corner on your left or on your right as you stand outside facing that gable (front gable: your left = the left eave corner; back gable: your left = the right eave corner)."><label>Starts At (ft)</label>'+
+    '<div class="ltoff-wrap"><input type="number" class="ltoff-in" aria-label="Starts At (ft)" placeholder="0 = at the corner" min="0" step="1" oninput="ltWrapTyping(this);rc()" onchange="ltLenGuard(this)" style="border:1px solid #cbd5e1;border-radius:5px;padding:6px 8px;font-size:12px;color:#1C3557;font-weight:600;background:#fff;width:100%">'+
+    '<select class="ltoff-ref" aria-label="Starts At measured from" onchange="ltLenGuard(this)"><option value="front">from the front</option><option value="back">from the back</option></select></div>'+
+    '<input type="number" class="ltoff" min="0" step="1" tabindex="-1" aria-hidden="true" style="display:none"></div>'+
     '<div class="row lt-lowleg-row"><label>Low Leg Height (ft)</label>'+
     '<select class="lth" onchange="if(ltWrapGuard(this))return;updateLTNote(this.closest(\'.lte\'));refreshLTAccSizes(this.closest(\'.lte\'));rc()">'+
     '<option value="6">6\'</option><option value="7">7\'</option><option value="8">8\'</option>'+
@@ -9744,6 +9774,7 @@ function cpWallChanged(wallId, spId){
 }
 function rc(){
   window._qTotals=null; // republished below (or by rcManual) once this pass has priced the build
+  if(typeof ltOffSyncAll==='function') ltOffSyncAll(); // 12-03a: a lean-to started from the back follows the building / lean-to length
   if(typeof updateGchEncWarn==='function') updateGchEncWarn();
   if(INPUT_MODE){ var _rcm=rcManual(); if(typeof ltWrapUI==='function') ltWrapUI(); return _rcm; } // the wrap chips / badges follow Input mode too (verify 10/12/26)
   // Lean-to storage length dropdowns follow the lean length + frame spacing
@@ -12144,6 +12175,9 @@ function collectQuoteData(){
     ['lts','ltw','ltl2','ltoff','lth','ltc','ltp','lt-type','lt-tall-h','lt-wm','lt-wall-front','lt-wall-back','lt-wall-side'].forEach(function(cls){
       var f=el.querySelector('.'+cls); if(f) d[cls]=f.value;
     });
+    // 12-03a: Starts At typed from the back / your right corner - saved only then ('ltoff' above stays the from-front number)
+    var _lrS=el.querySelector('.ltoff-ref');
+    if(_lrS&&_lrS.value==='back'){ d['ltoff-ref']='back'; d['ltoff-in']=(el.querySelector('.ltoff-in')||{}).value||''; }
     // Storage section — saved only when switched on, so quotes without one
     // save exactly as before (and restore as None everywhere).
     var _lsSel=el.querySelector('.lt-stor');
@@ -12989,6 +13023,11 @@ function _restoreQuoteDataImpl(data, opts){
     ['lts','ltw','ltl2','ltoff','lth','ltc','ltp','lt-type','lt-tall-h','lt-wm','lt-wall-front','lt-wall-back','lt-wall-side'].forEach(function(cls){
       var fld=el.querySelector('.'+cls); if(fld&&d[cls]!==undefined) fld.value=d[cls];
     });
+    // 12-03a: the typed Starts At + its pick. No pick saved (every older save) = "from the front": the box shows the saved
+    // number as is. A "from the back" save keeps its typed number; rc() re-derives .ltoff from it.
+    var _lrB=(d['ltoff-ref']==='back' && d['ltoff-in']!==undefined), _lrI=el.querySelector('.ltoff-in'), _lrR=el.querySelector('.ltoff-ref');
+    if(_lrR) _lrR.value=_lrB?'back':'front';
+    if(_lrI) _lrI.value=_lrB?d['ltoff-in']:((el.querySelector('.ltoff')||{}).value||'');
     // Trigger type change to show/hide correct rows
     if(d['lt-type']) ltTypeChange(el);
     // Sync the Sides & Ends buttons + accessories-section visibility to the
@@ -19771,7 +19810,7 @@ try { if(typeof rebuildColorDropdowns==='function') rebuildColorDropdowns(); } c
     var lta=data.leantos||[], ltb=now.leantos||[];
     if(lta.length!==ltb.length) issues.push('Lean-tos: saved '+lta.length+', now '+ltb.length);
     else lta.forEach(function(x,i){ var y=ltb[i]||{};
-      ['lts','ltw','ltl2','ltoff','ltc','ltp','lt-type','lt-tall-h','lt-wm','lt-wall-front','lt-wall-back','lt-wall-side','lt-stor','lt-stor-len'].forEach(function(k){ if(k in x && k in y && !same(x[k],y[k]) && !hexOK(x[k],y[k])) issues.push('Lean-to '+(i+1)+' '+k+': saved "'+x[k]+'", now "'+y[k]+'"'); });
+      ['lts','ltw','ltl2','ltoff','ltoff-ref','ltoff-in','ltc','ltp','lt-type','lt-tall-h','lt-wm','lt-wall-front','lt-wall-back','lt-wall-side','lt-stor','lt-stor-len'].forEach(function(k){ if(k in x && k in y && !same(x[k],y[k]) && !hexOK(x[k],y[k])) issues.push('Lean-to '+(i+1)+' '+k+': saved "'+x[k]+'", now "'+y[k]+'"'); });
       var aa=x.accs||[], ab=y.accs||[];
       if(aa.length!==ab.length){ issues.push('Lean-to '+(i+1)+' accessories: saved '+aa.length+', now '+ab.length); return; }
       aa.forEach(function(a,j){ var b=ab[j]||{};

@@ -18,8 +18,9 @@ import { disposeEnhancedTextures, profileSlopes } from '../enhanced/normalMaps';
 import { installFakeCanvas } from './fakeCanvas';
 
 // 12-14c (owner 12/14/26: "the ribs are too faint and flat on the roof"):
-// roof normalScale 1.2 + the roof rib light (every direct light shades the
-// roof ribs from the key's side). Lights, rib profile and walls unchanged.
+// roof normalScale 1.2 + the roof rib light on PAINTED roofs (every direct light
+// shades the roof ribs from the key's side; Galvalume: deeper ribs only).
+// Lights, rib profile and walls unchanged.
 
 beforeAll(() => {
   installFakeCanvas();
@@ -76,8 +77,8 @@ describe('roof rib light: the materials', () => {
     return sh;
   };
 
-  it('every roof material (painted + Galvalume, vertical + horizontal, flipped or not) gets it', () => {
-    for (const color of ['#D8D7D5', '#4E4943', '#B8BDC2', 'WXR0077L']) {
+  it('every PAINTED roof material (vertical + horizontal, flipped or not) gets it', () => {
+    for (const color of ['#D8D7D5', '#4E4943', '#1A1917', '#91351E', '#615B5D']) {
       for (const orientation of ['vertical', 'horizontal'] as const) {
         for (const flipX of [false, true]) {
           const m = getEnhancedMaterial({ surface: 'roof', color, orientation, flipX });
@@ -92,6 +93,22 @@ describe('roof rib light: the materials', () => {
           expect(Math.abs(m.normalScale.x)).toBeCloseTo(1.2, 12);
           expect(m.normalScale.x < 0).toBe(flipX);
           expect(m.normalScale.y).toBeCloseTo(1.2, 12);
+        }
+      }
+    }
+  });
+
+  it('Galvalume roofs (every Galvalume hex + the code) keep the stock shading: deeper ribs only, metal finish', () => {
+    for (const color of ['#B8BDC2', '#B9BCBB', 'GALVALUME']) {
+      for (const orientation of ['vertical', 'horizontal'] as const) {
+        for (const flipX of [false, true]) {
+          const m = getEnhancedMaterial({ surface: 'roof', color, orientation, flipX }) as THREE.MeshStandardMaterial;
+          expect(m.name).toContain('|galv|');
+          expect(m.customProgramCacheKey()).not.toBe(ROOF_RIB_PROGRAM_KEY);
+          expect(shaderOf(m).fragmentShader).toContain('#include <lights_fragment_begin>');
+          expect([m.metalness, m.roughness, m.envMapIntensity]).toEqual([0.85, 0.3, 0.9]);
+          expect(Math.abs(m.normalScale.x)).toBeCloseTo(1.2, 12);
+          expect(m.normalScale.x < 0).toBe(flipX);
         }
       }
     }
@@ -178,14 +195,15 @@ describe('roof rib light: the shading math (key + fill, Lambert, 3:12 - 6:12, bo
 });
 
 describe('roof vertical-rib flip (roofLitFromRight)', () => {
-  it('is decided by the key alone; same answer as before on 3:12 - 5:12, both roof planes', () => {
+  const PAINT = '#4E4943';
+  it('painted: decided by the key alone; same answer as before on 3:12 - 5:12, both roof planes', () => {
     for (const rise of [3, 4, 5, 6]) {
       const p = Math.atan(rise / 12);
       for (const side of [1, -1]) {
         const n: V3 = [side * Math.sin(p), Math.cos(p), 0];
         for (const u of [[0, 0, 1], [0, 0, -1]] as V3[]) {
-          expect(roofLitFromRight(n, u)).toBe(litFromRight(n, u, [ENHANCED_LOOK.key]));
-          if (rise <= 5) expect(roofLitFromRight(n, u)).toBe(litFromRight(n, u));
+          expect(roofLitFromRight(n, u, PAINT)).toBe(litFromRight(n, u, [ENHANCED_LOOK.key]));
+          if (rise <= 5) expect(roofLitFromRight(n, u, PAINT)).toBe(litFromRight(n, u));
         }
       }
     }
@@ -195,6 +213,18 @@ describe('roof vertical-rib flip (roofLitFromRight)', () => {
     const p = Math.atan(6 / 12);
     const n: V3 = [-Math.sin(p), Math.cos(p), 0];
     const u: V3 = [0, 0, 1];
-    expect(roofLitFromRight(n, u)).toBe(!litFromRight(n, u));
+    expect(roofLitFromRight(n, u, PAINT)).toBe(!litFromRight(n, u));
+  });
+
+  it('Galvalume: both lights decide, exactly as before 12-14c (3:12 - 6:12, both planes)', () => {
+    for (const color of ['#B8BDC2', '#B9BCBB', 'GALVALUME']) {
+      for (const rise of [3, 4, 5, 6]) {
+        const p = Math.atan(rise / 12);
+        for (const side of [1, -1]) {
+          const n: V3 = [side * Math.sin(p), Math.cos(p), 0];
+          for (const u of [[0, 0, 1], [0, 0, -1]] as V3[]) expect(roofLitFromRight(n, u, color)).toBe(litFromRight(n, u));
+        }
+      }
+    }
   });
 });

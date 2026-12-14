@@ -391,7 +391,7 @@ function build(spec: EnhancedMaterialSpec): { material: THREE.MeshStandardMateri
       m.normalMap = normalMapTexture(spec.orientation === 'horizontal' ? 'roof-horizontal' : 'roof-vertical');
       const ns = P.roof.normalScale;
       m.normalScale.set(spec.flipX ? -ns : ns, ns);
-      applyRoofRibLight(m);
+      if (!p.galvalume) applyRoofRibLight(m);
       break;
     }
     case 'roofUnder':
@@ -613,11 +613,22 @@ export function litFromRight(outwardNormal: V3, uDir: V3, lights: readonly RibLi
  * move; only the rib contrast comes back. Hemisphere + environment light are
  * untouched. Vertical-rib roofs work out their flip from this light too
  * (roofLitFromRight), so every light lights the ribs from the viewer's left.
+ *
+ * PAINTED roofs only. A Galvalume roof's ribs read through its metal
+ * reflections (env + specular), and mirroring the fill's highlight softened
+ * them in the 12-14c proof (horizontal ribs 0.9x): Galvalume gets the deeper
+ * roof normalScale only, the stock shading, and its flip from both lights
+ * (litFromRight) as before.
  */
 export const ROOF_RIB_LIGHT: RibLight = ENHANCED_LOOK.key;
 
-/** The vertical-rib flip of a ROOF plane, decided by the roof rib light alone (see ROOF_RIB_LIGHT). */
-export const roofLitFromRight = (outwardNormal: V3, uDir: V3): boolean => litFromRight(outwardNormal, uDir, [ROOF_RIB_LIGHT]);
+/**
+ * The vertical-rib flip of a ROOF plane in `color`: a painted roof by the roof
+ * rib light alone (see ROOF_RIB_LIGHT); a Galvalume roof (no rib light) by both
+ * lights, as before 12-14c.
+ */
+export const roofLitFromRight = (outwardNormal: V3, uDir: V3, color: string): boolean =>
+  resolvePaint(color).galvalume ? litFromRight(outwardNormal, uDir) : litFromRight(outwardNormal, uDir, [ROOF_RIB_LIGHT]);
 
 /** three's stock directional-light call in lights_fragment_begin, and the roof's. */
 export const RE_DIRECT_CALL = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );';

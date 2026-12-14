@@ -1132,7 +1132,7 @@ export function roofBatches(inp: RoofBatchInput): ShellBatch[] {
     ];
     let n = unit(cross(sub(pts[1], pts[0]), sub(pts[3], pts[0])));
     if (n[1] < 0) n = scale(n, -1);
-    const flip = orientation === 'vertical' && roofLitFromRight(n, pl.u);
+    const flip = orientation === 'vertical' && roofLitFromRight(n, pl.u, inp.colors.roof);
     // u along the eave (world feet, left -> right from outside); v = distance along the slope.
     const uvOf = (p: V3): UV => [dot(p, pl.u), -Math.abs(p[0] - pl.vFrom) / r.cos];
     polygon(set.get({ surface: 'roof', color: inp.colors.roof, orientation, flipX: flip }, false), pts, n, uvOf);
@@ -1229,7 +1229,7 @@ function roofBatchesCut(inp: RoofBatchInput, cuts: MainRoofCuts): ShellBatch[] {
     ];
     let n = unit(cross(sub(full[1], full[0]), sub(full[3], full[0])));
     if (n[1] < 0) n = scale(n, -1);
-    const flip = orientation === 'vertical' && roofLitFromRight(n, pl.u);
+    const flip = orientation === 'vertical' && roofLitFromRight(n, pl.u, inp.colors.roof);
     const uvOf = (p: V3): UV => [dot(p, pl.u), -Math.abs(p[0] - pl.vFrom) / r.cos];
     const top = set.get({ surface: 'roof', color: inp.colors.roof, orientation, flipX: flip }, false);
     const bottom = set.get(roofUnderSoffit(room), false);

@@ -995,7 +995,7 @@ export function leanToBatches(inp: LeanToShellInput): ShellBatch[] {
     const rS = f.r0 - f.oh - md.ext.front; // a wrapped end runs on over the corner square
     const rE = f.r1 + f.oh + md.ext.back;
     const uDir: V3 = f.eave ? [0, 0, -f.out] : [f.out, 0, 0];
-    const flip = roofOrient === 'vertical' && roofLitFromRight(f.n, uDir);
+    const flip = roofOrient === 'vertical' && roofLitFromRight(f.n, uDir, inp.colors.roof);
     const acrossOf = (p: Plan) => (f.eave ? p[0] : p[1]);
     // The lean-to's room (plan): from its connection line out to its outer wall sheet, between its end wall sheets.
     const a0 = Math.min(f.inner, f.wallFace);

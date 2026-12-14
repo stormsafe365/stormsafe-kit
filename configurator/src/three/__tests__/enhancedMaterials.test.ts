@@ -137,7 +137,7 @@ describe('imperative materials (never JSX texture props)', () => {
     expect(w.shadowSide).toBe(THREE.DoubleSide);
     const r = getEnhancedMaterial({ surface: 'roof', color: 'WXR0077L', orientation: 'vertical' });
     expect([r.metalness, r.roughness, r.envMapIntensity]).toEqual([0.04, 0.82, 0.08]);
-    expect(r.normalScale.x).toBeCloseTo(0.8, 12);
+    expect(r.normalScale.x).toBeCloseTo(1.2, 12); // 12-14c (was the lab's 0.8)
     expect(r.normalMap).toBe(normalMapTexture('roof-vertical'));
     expect(r.color.r).toBeCloseTo(w.color.r * 0.8, 9);
     expect(r.color.g).toBeCloseTo(w.color.g * 0.8, 9);

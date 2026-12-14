@@ -99,7 +99,12 @@ export const ENHANCED_MATERIAL_PARAMS = {
   roof: {
     painted: { metalness: 0.04, roughness: 0.82, envMapIntensity: 0.08 },
     galvalume: { metalness: 0.85, roughness: 0.3, envMapIntensity: 0.9 },
-    normalScale: 0.8,
+    /**
+     * 12-14c (owner 12/14/26: "the ribs are too faint and flat on the roof"):
+     * 1.2 (was the lab's 0.8), together with the roof rib light below
+     * (roofRibLightsChunk). Same sheet profile and 9" spacing as the walls.
+     */
+    normalScale: 1.2,
     paintedColorScale: 0.8,
   },
   /** Bare Galvalume roof underside, seen under the overhang (lab M.roofUnder). */
@@ -386,6 +391,7 @@ function build(spec: EnhancedMaterialSpec): { material: THREE.MeshStandardMateri
       m.normalMap = normalMapTexture(spec.orientation === 'horizontal' ? 'roof-horizontal' : 'roof-vertical');
       const ns = P.roof.normalScale;
       m.normalScale.set(spec.flipX ? -ns : ns, ns);
+      applyRoofRibLight(m);
       break;
     }
     case 'roofUnder':
@@ -582,4 +588,85 @@ export function litFromRight(outwardNormal: V3, uDir: V3, lights: readonly RibLi
     }
   }
   return best !== null && dot(best, uDir) > 0;
+}
+
+// ── Roof rib light (12-14c) ────────────────────────────────────────────────
+
+/**
+ * The ONE light every roof rib is shaded from (12-14c; owner 12/14/26 next to
+ * CCI's chart photo: "the ribs are too faint and flat on the roof").
+ *
+ * Why the roof read flat: the key (front-right) and the fill (back-left) sit
+ * on opposite 45-degree diagonals, balanced so every WALL reads the same
+ * (look.ts WALL BALANCE). A wall faces one of them, so its ribs get one light.
+ * A roof faces UP and gets both, and their pulls across the ribs are almost
+ * equal and opposite (along the eave: key 1.0 x 0.457, fill 0.766 x 0.633):
+ * one lights the left flank of every rib, the other the right flank, and the
+ * two cancel.
+ *
+ * The lights and the sheet profile stay exactly as they are. On the ROOF only,
+ * each direct light shades the ribs from the key's side: its normal-map relief
+ * is mirrored along whichever panel axis (u = across vertical ribs, v = across
+ * horizontal ribs) it pulls against the key, so the key and the fill ADD.
+ * The rib profile is symmetric (normalMaps ribProfile), so the mirrored relief
+ * has the same slopes and the roof's average brightness — its color — does not
+ * move; only the rib contrast comes back. Hemisphere + environment light are
+ * untouched. Vertical-rib roofs work out their flip from this light too
+ * (roofLitFromRight), so every light lights the ribs from the viewer's left.
+ */
+export const ROOF_RIB_LIGHT: RibLight = ENHANCED_LOOK.key;
+
+/** The vertical-rib flip of a ROOF plane, decided by the roof rib light alone (see ROOF_RIB_LIGHT). */
+export const roofLitFromRight = (outwardNormal: V3, uDir: V3): boolean => litFromRight(outwardNormal, uDir, [ROOF_RIB_LIGHT]);
+
+/** three's stock directional-light call in lights_fragment_begin, and the roof's. */
+export const RE_DIRECT_CALL = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );';
+export const ROOF_RIB_RE_DIRECT_CALL = 'RE_Direct( directLight, geometryPosition, SS_RIB_N( directLight.direction ), geometryViewDir, geometryClearcoatNormal, material, reflectedLight );';
+
+/**
+ * three's lights_fragment_begin chunk with the roof rib light: inside the
+ * DIRECTIONAL-light loop only, each light uses the normal-mapped normal with
+ * its relief (mapN, already x normalScale) mirrored along the tangent and / or
+ * bitangent where that light lies on the other side from the rib light
+ * (uniform ssRibKeyDir, world). The key itself gets the stock normal. Null
+ * when three's chunk no longer has the expected shape (the caller then keeps
+ * the stock shading; enhancedMaterials.test.ts fails loudly).
+ */
+export function roofRibLightsChunk(chunk: string): string | null {
+  const start = chunk.indexOf('#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )');
+  if (start < 0) return null;
+  const call = chunk.indexOf(RE_DIRECT_CALL, start);
+  const loopEnd = chunk.indexOf('#pragma unroll_loop_end', start);
+  if (call < 0 || loopEnd < 0 || call > loopEnd) return null;
+  const pre = [
+    '// 12-14c roof rib light (enhanced/materials.ts roofRibLightsChunk)',
+    'vec3 ssRibKeyView = normalize( ( viewMatrix * vec4( ssRibKeyDir, 0.0 ) ).xyz );',
+    '#ifdef USE_NORMALMAP_TANGENTSPACE',
+    'vec2 ssRibKeySide = vec2( dot( ssRibKeyView, tbn[ 0 ] ), dot( ssRibKeyView, tbn[ 1 ] ) );',
+    '#define SS_RIB_N( L ) normalize( tbn * vec3( mapN.x * ( dot( L, tbn[ 0 ] ) * ssRibKeySide.x < 0.0 ? - 1.0 : 1.0 ), mapN.y * ( dot( L, tbn[ 1 ] ) * ssRibKeySide.y < 0.0 ? - 1.0 : 1.0 ), mapN.z ) )',
+    '#else',
+    '#define SS_RIB_N( L ) geometryNormal',
+    '#endif',
+    '',
+  ].join('\n');
+  return chunk.slice(0, start) + pre + chunk.slice(start, call) + ROOF_RIB_RE_DIRECT_CALL + chunk.slice(call + RE_DIRECT_CALL.length);
+}
+
+/** World direction toward the roof rib light (a directional light shines from its position toward its target, the origin). */
+const roofRibDir = () => new THREE.Vector3(...ROOF_RIB_LIGHT.position).normalize();
+
+/** Program cache key of the roof materials (one shared program variant). */
+export const ROOF_RIB_PROGRAM_KEY = 'enhanced-roof-rib-light';
+
+/** Hook the roof rib light into a roof material's shader (painted + Galvalume). */
+function applyRoofRibLight(m: THREE.MeshStandardMaterial): void {
+  m.onBeforeCompile = (shader) => {
+    const chunk = roofRibLightsChunk(THREE.ShaderChunk.lights_fragment_begin);
+    const inc = '#include <lights_fragment_begin>';
+    if (!chunk || !shader.fragmentShader.includes(inc)) return;
+    shader.uniforms.ssRibKeyDir = { value: roofRibDir() };
+    // function replacer: the chunk text is inserted as-is (no $-pattern expansion)
+    shader.fragmentShader = 'uniform vec3 ssRibKeyDir;\n' + shader.fragmentShader.replace(inc, () => chunk);
+  };
+  m.customProgramCacheKey = () => ROOF_RIB_PROGRAM_KEY;
 }

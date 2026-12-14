@@ -138,7 +138,7 @@ export function courseProfile(y: number): number {
  * Every normal map the enhanced look uses. The roof maps are the SAME sheet as
  * the walls (HANDOFF Step 2), so roof-vertical shares wall-vertical's texture
  * and roof-horizontal shares wall-horizontal's; only the material's
- * normalScale (0.8 vs 0.9) and the UV contract differ.
+ * normalScale (roof 1.2 since 12-14c vs wall 0.9) and the UV contract differ.
  */
 export type NormalMapKind = 'wall-vertical' | 'wall-horizontal' | 'roof-vertical' | 'roof-horizontal' | 'lap' | 'slat';
 

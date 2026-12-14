@@ -1223,7 +1223,7 @@ var COLORS = [
   {n:'Ivy Green',     c:'WXG0020L',  h:'#1A4339'},
   {n:'Bright Red',    c:'WXR0084',   h:'#9E282A'},
   {n:'Burnished Slate',c:'WXB107L', h:'#5A534D'},
-  {n:'Galvalume',     c:'GALVALUME', h:'#CACACA'},
+  {n:'Galvalume',     c:'GALVALUME', h:'#B8BDC2'},
   {n:'Burgundy',      c:'WXR0081L',  h:'#58353B'},
   {n:'Copper Penny',  c:'KM2Y49352', h:'#B87333'}
 ];
@@ -3070,6 +3070,8 @@ var MANUFACTURERS = {
     // Hexes sampled 2026-12-14 (owner: "ALL COLORS NEED TO MATCH") from the CA Master Price Book 7/16/26 p23
     // (Addendum B, flat swatches). Arctic White is not on that chart: kept. Older hexes live on in
     // COLOR_LEGACY_HEX.CA so saved quotes (cr/cw/ct/cwn store the hex) restore to the same color.
+    // Galvalume is not sampled (12-14b, owner: Galvalume IS SHINY AND REFLECTIVE SILVER): one silver for both makers,
+    // the 3D draws it as metal.
     colors: [
       {n:'Charcoal',      c:'WXA0090L', h:'#615B5D'},
       {n:'Light Gray',    c:'WXA0095L', h:'#9997A0'},
@@ -3086,7 +3088,7 @@ var MANUFACTURERS = {
       {n:'Ivy Green',     c:'WXG0020L', h:'#1A4339'},
       {n:'Bright Red',    c:'WXR0084',  h:'#9E282A'},
       {n:'Burnished Slate',c:'WXB107L', h:'#5A534D'},
-      {n:'Galvalume',     c:'GALVALUME',h:'#CACACA'},
+      {n:'Galvalume',     c:'GALVALUME',h:'#B8BDC2'},
       {n:'Burgundy',      c:'WXR0081L', h:'#58353B'},
       {n:'Copper Penny',  c:'KM2Y49352',h:'#B87333'}
     ],
@@ -3110,7 +3112,7 @@ var MANUFACTURERS = {
       {v:'lightStone',      label:'Light Stone',            hex:'#CAC0A6', price:275},
       {v:'sandstone',       label:'Sandstone',              hex:'#D3C7A9', price:275},
       {v:'silhouetteGray',  label:'Silhouette Gray',        hex:'#7C7F82', price:275},
-      {v:'agGalvalume',     label:'AG Galvalume',           hex:'#B9BDC0', price:275},
+      {v:'agGalvalume',     label:'AG Galvalume',           hex:'#B8BDC2', price:275},
       {v:'coalBlack',       label:'Coal Black (+25%)',      hex:'#1A1B1D', price:344}
     ],
     // ── Scalar pricing ───────────────────────────────────────────────────────
@@ -3499,13 +3501,15 @@ var MANUFACTURERS = {
       return 0;
     },
     // ── Building color palette (per CCI color chart) ──────────────────────────
+    // Galvalume is not sampled (12-14b, owner: Galvalume IS SHINY AND REFLECTIVE SILVER): one silver for both makers
+    // (= CA's), the 3D draws it as metal.
     // Hexes resampled 2026-12-14 (owner: "ALL COLORS NEED TO MATCH") from CCI's official color chart photo
     // (each chip: brightest + darkest 20% dropped = rib highlights / shadows, then the median; Sandstone = Pebble Beige
     // on the chart, one blue step apart here). Old hexes live on in COLOR_LEGACY_HEX.CCI so saved quotes
     // (cr/cw/ct/cwn store the hex) restore to the same color.
     colors: [
-      {n:'White',         h:'#D4D3D0'},
-      {n:'Galvalume',     h:'#97918B'},
+      {n:'White',         h:'#D8D7D5'},
+      {n:'Galvalume',     h:'#B8BDC2'},
       {n:'Black',         h:'#1A1917'},
       {n:'Quaker Gray',   h:'#4E4943'},
       {n:'Pewter Gray',   h:'#8B837C'},
@@ -3760,7 +3764,7 @@ var MANUFACTURERS = {
     // ── Roll-up door color options (CCI only — CA does not have this) ─────────────────────────
     // Standard color is white at $0. All others are upcharged per door. Hexes = the CCI building chart (12-14a), 1 blue step off.
     rudColors: [
-      {v:'white',          label:'White (standard)',       hex:'#D4D3D1', price:0},
+      {v:'white',          label:'White (standard)',       hex:'#D8D7D6', price:0},
       // Tier 1 — $100 upcharge
       {v:'earthBrown',     label:'Earth Brown',             hex:'#614435', price:100},
       {v:'evergreen',      label:'Evergreen',               hex:'#374B3D', price:100},
@@ -11761,7 +11765,7 @@ function buildingPageHTML(prefixHTML){
   var colorsTBD=!isColorSetPdf('cr')||!isColorSetPdf('cw')||!isColorSetPdf('ct');
   // TBD defaults (Jenna 2026-07-24): roof Galvalume, walls Light Gray, trim
   // Black, wainscot Charcoal — same preset combo as the 3D model.
-  var rHex = isColorSetPdf('cr') ? G('cr').value : '#CACACA';
+  var rHex = isColorSetPdf('cr') ? G('cr').value : '#B8BDC2';
   var wHex = isColorSetPdf('cw') ? G('cw').value : '#9997A0';
   var tHex = isColorSetPdf('ct') ? G('ct').value : '#0E0F10';
   var waHex= isColorSetPdf('cwn') ? G('cwn').value : '#615B5D';
@@ -12788,29 +12792,29 @@ function loadQuote(input){
 // select VALUE, so a restore translates it (CCI: the 2026-08-25 resample + 12-14a; CA: 12-14a = the CA book p23 chart).
 var COLOR_LEGACY_HEX = {
   CCI: {
-    '#F4F1EC':'#D4D3D0', '#B8BDC2':'#97918B', '#1A1A1A':'#1A1917', '#52524F':'#4E4943',
-    '#7A7D7F':'#8B837C', '#4F3A2E':'#614434', '#1F4231':'#374B3C', '#3A5E7A':'#4A6273',
-    '#1B7AB4':'#3A82AF', '#D62A1F':'#C62B1D', '#A2392B':'#91351E', '#5D2A2E':'#711C1E',
-    '#4B1A23':'#3B1D1A', '#B7986A':'#A18467', '#A99172':'#9B8974', '#CCBC9D':'#CCBC9E',
-    '#D6C8A5':'#CCBC9F', '#F2F1EA':'#D4D3D0', '#B9BCBB':'#97918B', '#1D1E20':'#1A1917',
-    '#57534A':'#4E4943', '#8A8A88':'#8B837C', '#74472A':'#614434', '#2C5745':'#374B3C',
-    '#4A7191':'#4A6273', '#2591CE':'#3A82AF', '#D8291D':'#C62B1D', '#A63A20':'#91351E',
-    '#5C2320':'#711C1E', '#46201F':'#3B1D1A', '#B18F6C':'#A18467', '#A8977E':'#9B8974',
-    '#D2C4A0':'#CCBC9E', '#DBD1B0':'#CCBC9F'
+    '#F4F1EC':'#D8D7D5', '#1A1A1A':'#1A1917', '#52524F':'#4E4943', '#7A7D7F':'#8B837C',
+    '#4F3A2E':'#614434', '#1F4231':'#374B3C', '#3A5E7A':'#4A6273', '#1B7AB4':'#3A82AF',
+    '#D62A1F':'#C62B1D', '#A2392B':'#91351E', '#5D2A2E':'#711C1E', '#4B1A23':'#3B1D1A',
+    '#B7986A':'#A18467', '#A99172':'#9B8974', '#CCBC9D':'#CCBC9E', '#D6C8A5':'#CCBC9F',
+    '#F2F1EA':'#D8D7D5', '#B9BCBB':'#B8BDC2', '#1D1E20':'#1A1917', '#57534A':'#4E4943',
+    '#8A8A88':'#8B837C', '#74472A':'#614434', '#2C5745':'#374B3C', '#4A7191':'#4A6273',
+    '#2591CE':'#3A82AF', '#D8291D':'#C62B1D', '#A63A20':'#91351E', '#5C2320':'#711C1E',
+    '#46201F':'#3B1D1A', '#B18F6C':'#A18467', '#A8977E':'#9B8974', '#D2C4A0':'#CCBC9E',
+    '#DBD1B0':'#CCBC9F'
   },
   CA: {
     '#6B6360':'#615B5D', '#9EA5A8':'#9997A0', '#1A1A1A':'#0E0F10', '#5C3A2E':'#61443F',
     '#C9B99A':'#C9B6AA', '#EDD5C0':'#E7CCBD', '#B8956A':'#B59480', '#9E8880':'#968883',
     '#3A6B8A':'#496D83', '#7D3030':'#873F39', '#DDDDE8':'#D5D0D7', '#1E4D3A':'#1A4339',
-    '#BC1E2D':'#9E282A', '#555A4A':'#5A534D', '#B8BDC2':'#CACACA', '#4A1E2A':'#58353B',
-    '#C47F2A':'#B87333'
+    '#BC1E2D':'#9E282A', '#555A4A':'#5A534D', '#4A1E2A':'#58353B', '#C47F2A':'#B87333'
   }
 };
 var CCI_LEGACY_HEX = COLOR_LEGACY_HEX.CCI;
 // The active manufacturer's translation of an older hex (null = not an older hex of this manufacturer).
 function legacyColorHex(h){ if(typeof COLOR_LEGACY_HEX==='undefined'||!COLOR_LEGACY_HEX) return null; var m=COLOR_LEGACY_HEX[(typeof ACTIVE_MFR!=='undefined'&&ACTIVE_MFR)||'CA']||{}; return m[String(h||'').toUpperCase()]||null; }
 // Switching a quote CA -> CCI kept Black and Galvalume before 12-14a (CA's old hexes for them were CCI's pre-8/25 ones): still so.
-var COLOR_SWITCH_KEEP = { CCI: { '#0E0F10':'#1A1917', '#CACACA':'#97918B' } };
+// (Galvalume is one hex for both makers since 12-14b: the switch keeps it by itself.)
+var COLOR_SWITCH_KEEP = { CCI: { '#0E0F10':'#1A1917' } };
 // GCH 'Partition Wall' location: the 3D host adds this option to the roll-up / walk-door /
 // window / framed-opening wall selects at runtime (BuildHost ensurePartitionOption, same value
 // and text). A restore can run before the host has added it (standalone program, file loads,
@@ -18218,7 +18222,7 @@ function renderBuildingViews(){
   function isColorSet(id){ var el=G(id); return el && el.value && el.value!=='TBD'; }
   // TBD defaults (Jenna 2026-07-24): roof Galvalume, walls Light Gray, trim
   // Black, wainscot Charcoal — same preset combo as the 3D model.
-  var rHex=isColorSet('cr')?G('cr').value:'#CACACA';
+  var rHex=isColorSet('cr')?G('cr').value:'#B8BDC2';
   var wHex=isColorSet('cw')?G('cw').value:'#9997A0';
   var tHex=isColorSet('ct')?G('ct').value:'#0E0F10';
   var waHex=isColorSet('cwn')?G('cwn').value:'#615B5D';

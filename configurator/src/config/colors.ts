@@ -28,20 +28,30 @@ export const COLOR_SWATCHES: ColorSwatch[] = [
   { code: 'WXG0020L', name: 'Ivy Green', hex: '#1A4339' },
   { code: 'WXR0084', name: 'Bright Red', hex: '#9E282A' },
   { code: 'WXB107L', name: 'Burnished Slate', hex: '#5A534D' },
-  { code: 'GALVALUME', name: 'Galvalume', hex: '#CACACA', metallic: true },
+  { code: 'GALVALUME', name: 'Galvalume', hex: '#B8BDC2', metallic: true },
   { code: 'WXR0081L', name: 'Burgundy', hex: '#58353B' },
   { code: 'KM2Y49352', name: 'Copper Penny', hex: '#B87333' },
 ];
 
 /**
  * Bare (unpainted) Galvalume for the surfaces that are NOT a color pick: the roof underside / soffit and the steel frame.
- * The look before 12-14a; the Galvalume COLOR pick (roof / walls / trim) is the chart hex above.
+ * The look before 12-14a; since 12-14b also the Galvalume COLOR pick's hex (one metallic silver for every maker).
  */
 export const BARE_GALVALUME_HEX = '#B8BDC2';
 
 const BY_CODE: Record<string, ColorSwatch> = Object.fromEntries(
   COLOR_SWATCHES.map((s) => [s.code, s]),
 );
+
+/**
+ * 12-14b (owner 12/14/26: "GALVALUME ... IS SHINY AND REFLECTIVE SILVER"): Galvalume is bare metal, never paint. Every
+ * hex a Galvalume pick reaches the 3D as renders with the metal material: CCI colors arrive as a raw hex (no code), and
+ * an older saved CCI quote can carry the 8/25/26 hex. Today's Galvalume hex (CCI = CA) + #B9BCBB (CCI 8/25 - 12/14/26).
+ */
+export const GALVALUME_HEXES: ReadonlySet<string> = new Set([
+  ...COLOR_SWATCHES.filter((s) => s.metallic).map((s) => s.hex.toUpperCase()),
+  '#B9BCBB',
+]);
 
 /**
  * CCI print-panel wainscot (CCI "New Product" memo 3/9/26) — wood/brick/stone
@@ -70,10 +80,10 @@ export function swatch(code: string): ColorSwatch {
   const pk = printPanelKey(code);
   if (pk) return { code, name: PRINT_PANELS[pk].name, hex: PRINT_PANELS[pk].hex };
   // Tolerate a raw hex (e.g. a color forwarded straight from the pricing
-  // program for a manufacturer palette we don't have a code for). Galvalume
-  // can't be detected from a bare hex, so it renders non-metallic — acceptable.
+  // program for a manufacturer palette we don't have a code for: CCI). A
+  // Galvalume hex stays metallic (12-14b, GALVALUME_HEXES).
   if (/^#[0-9a-fA-F]{3,8}$/.test(code)) {
-    return { code, name: code, hex: code };
+    return GALVALUME_HEXES.has(code.toUpperCase()) ? { code, name: code, hex: code, metallic: true } : { code, name: code, hex: code };
   }
   return COLOR_SWATCHES[0];
 }

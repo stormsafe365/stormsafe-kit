@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 import { describe, expect, it } from "vitest";
-import { BARE_GALVALUME_HEX, COLOR_SWATCHES, isMetallic, swatchHex } from "@/config/colors";
+import { BARE_GALVALUME_HEX, COLOR_SWATCHES, GALVALUME_HEXES, isMetallic, swatchHex } from "@/config/colors";
+import { resolvePaint } from "@/three/enhanced/materials";
 
 /**
  * 12-14a (owner 12/14/26, a CCI Quaker Gray building that read olive / brown: "match the CCI chart- ALL COLORS NEED TO
@@ -12,12 +13,14 @@ import { BARE_GALVALUME_HEX, COLOR_SWATCHES, isMetallic, swatchHex } from "@/con
  *   CA:  Master Price Book 7/16/26 p23 (building) / p22 (doors), flat swatches, interior median.
  * Names, codes and prices unchanged. Saved quotes store the hex: COLOR_LEGACY_HEX turns every older hex into today's
  * hex of the SAME color, per manufacturer (CA's old Galvalume / Black hexes were also CCI's pre-8/25 ones).
+ * 12-14b (owner: "GALVALUME ... IS SHINY AND REFLECTIVE SILVER"): Galvalume is NOT sampled (no photo or print shows bare
+ * metal): one silver for every maker (CCI, CA, CA AG door) = #B8BDC2, and the 3D draws every Galvalume hex as metal.
  */
 const html = readFileSync(fileURLToPath(new URL("../../../public/quote-builder.html", import.meta.url)), "utf8");
 // [name, hex before 12-14a, hex now]
 const CCI = [
-  ["White", "#F2F1EA", "#D4D3D0"],
-  ["Galvalume", "#B9BCBB", "#97918B"],
+  ["White", "#F2F1EA", "#D8D7D5"], // 12-14b owner pick: between the chip median and its bright band
+  ["Galvalume", "#B9BCBB", "#B8BDC2"],
   ["Black", "#1D1E20", "#1A1917"],
   ["Quaker Gray", "#57534A", "#4E4943"],
   ["Pewter Gray", "#8A8A88", "#8B837C"],
@@ -50,7 +53,7 @@ const CA = [
   ["Ivy Green", "#1E4D3A", "#1A4339"],
   ["Bright Red", "#BC1E2D", "#9E282A"],
   ["Burnished Slate", "#555A4A", "#5A534D"],
-  ["Galvalume", "#B8BDC2", "#CACACA"],
+  ["Galvalume", "#B8BDC2", "#B8BDC2"],
   ["Burgundy", "#4A1E2A", "#58353B"],
   ["Copper Penny", "#C47F2A", "#B87333"],
 ];
@@ -67,11 +70,11 @@ const CA_DOOR = [
   ["lightStone", "#C2BFAD", "#CAC0A6"],
   ["sandstone", "#B8B0A1", "#D3C7A9"],
   ["silhouetteGray", "#85857D", "#7C7F82"],
-  ["agGalvalume", "#B8BDC2", "#B9BDC0"],
+  ["agGalvalume", "#B8BDC2", "#B8BDC2"],
   ["coalBlack", "#15171A", "#1A1B1D"],
 ];
 const CCI_DOOR = [
-  ["white", "#F4F1EC", "#D4D3D1"],
+  ["white", "#F4F1EC", "#D8D7D6"],
   ["earthBrown", "#4F3A2E", "#614435"],
   ["evergreen", "#1F4231", "#374B3D"],
   ["pewterGray", "#7A7D7F", "#8B837D"],
@@ -129,8 +132,12 @@ describe("the program palettes = the manufacturer charts", () => {
     for (const [n, o, h] of [...CCI, ...CA]) if (o !== h) expect(pal.includes("'" + o + "'"), n + " " + o).toBe(false);
     for (const [v, o, h] of [...CA_DOOR, ...CCI_DOOR]) if (o !== h) expect(door.includes("'" + o + "'"), v + " " + o).toBe(false);
   });
-  it("every hex is unique across the building palettes, door palettes and print panels", () => {
-    const all = [...CCI, ...CA, ...CA_DOOR, ...CCI_DOOR].map((r) => r[2]).concat(["#46443F", "#B0A183", "#7A6046", "#A8A69E"]);
+  it("every hex is unique across the building palettes, door palettes and print panels (Galvalume: ONE hex for all)", () => {
+    const rows = [...CCI, ...CA, ...CA_DOOR, ...CCI_DOOR], isG = (r: string[]) => /galvalume/i.test(r[0]);
+    const galv = new Set(rows.filter(isG).map((r) => r[2]));
+    expect([...galv]).toEqual(["#B8BDC2"]);
+    expect(rows.filter(isG)).toHaveLength(3); // CCI, CA, CA AG door
+    const all = rows.filter((r) => !isG(r)).map((r) => r[2]).concat(["#46443F", "#B0A183", "#7A6046", "#A8A69E", "#B8BDC2"]);
     expect(new Set(all).size).toBe(all.length);
   });
 });
@@ -144,19 +151,21 @@ describe("saved quotes keep their color name (COLOR_LEGACY_HEX)", () => {
   const L = (mfr: string, h: string) => { ctx.ACTIVE_MFR = mfr; return (ctx.legacyColorHex as (h: string) => string | null)(h); };
   it("CCI: before 12/14 and before 8/25 -> today's hex of the same name", () => {
     for (const [n, o, h] of CCI) { expect(L("CCI", o), n).toBe(h); expect(L("CCI", o.toLowerCase()), n).toBe(h); expect(L("CCI", h), n).toBe(null); }
-    for (const [n, o] of CCI_PRE825) expect(L("CCI", o), n).toBe(CCI.find((r) => r[0] === n)![2]);
+    for (const [n, o] of CCI_PRE825) { const h = CCI.find((r) => r[0] === n)![2]; expect(L("CCI", o), n).toBe(o === h ? null : h); } // Galvalume: today's hex again
   });
   it("CA: before 12/14 -> today's hex of the same name; the CCI map never moves a CA color", () => {
     for (const [n, o, h] of CA) { if (o === h) { expect(L("CA", o)).toBe(null); continue; } expect(L("CA", o), n).toBe(h); expect(L("CA", h), n).toBe(null); }
-    expect(L("CA", "#B8BDC2")).toBe(CA.find((r) => r[0] === "Galvalume")![2]);
+    expect(L("CA", "#B8BDC2")).toBe(null); // Galvalume: unchanged (12-14b)
+    expect(L("CCI", "#B9BCBB")).toBe("#B8BDC2"); // CCI Galvalume 8/25 -> the one silver
     expect(L("CA", "#1A1A1A")).toBe(CA.find((r) => r[0] === "Black")![2]);
   });
   it("CCI_LEGACY_HEX (the old name) is the CCI map; TBD / blank are no colors", () => {
     expect(ctx.C).toBe((ctx.M as Record<string, unknown>).CCI);
     expect(L("CCI", "TBD")).toBe(null); expect(L("CA", "")).toBe(null);
   });
-  it("a CA -> CCI switch keeps Black and Galvalume (as before)", () => {
-    expect((ctx.K as Record<string, Record<string, string>>).CCI).toEqual({ [CA.find((r) => r[0] === "Black")![2]]: CCI.find((r) => r[0] === "Black")![2], [CA.find((r) => r[0] === "Galvalume")![2]]: CCI.find((r) => r[0] === "Galvalume")![2] });
+  it("a CA -> CCI switch keeps Black (by the map) and Galvalume (the same hex for both makers)", () => {
+    expect(CA.find((r) => r[0] === "Galvalume")![2]).toBe(CCI.find((r) => r[0] === "Galvalume")![2]);
+    expect((ctx.K as Record<string, Record<string, string>>).CCI).toEqual({ [CA.find((r) => r[0] === "Black")![2]]: CCI.find((r) => r[0] === "Black")![2] });
   });
   it("the readers use it: the restore, the dropdown rebuild, the price-lock tripwire", () => {
     expect(html).toContain("if(el.tagName==='SELECT' && el.value!==String(f[id]) && legacyColorHex(f[id])) el.value=legacyColorHex(f[id]);");
@@ -175,5 +184,17 @@ describe("the 3D reads the same hexes", () => {
     expect(isMetallic("GALVALUME")).toBe(true);
     expect(swatchHex("GALVALUME")).toBe(CA.find((r) => r[0] === "Galvalume")![2]);
     expect(BARE_GALVALUME_HEX).toBe("#B8BDC2");
+  });
+  it("12-14b: EVERY Galvalume renders as metal - CA by code, CCI by its raw hex, older CCI saves too; no paint color does", () => {
+    for (const h of ["#B8BDC2", "#b8bdc2", "#B9BCBB", "#b9bcbb", CCI.find((r) => r[0] === "Galvalume")![2], CA_DOOR.find((r) => r[0] === "agGalvalume")![2]]) {
+      expect(isMetallic(h), h).toBe(true);
+      expect(resolvePaint(h).galvalume, h).toBe(true);
+    }
+    expect(isMetallic("GALVALUME")).toBe(true);
+    expect(resolvePaint("GALVALUME").galvalume).toBe(true);
+    expect([...GALVALUME_HEXES].sort()).toEqual(["#B8BDC2", "#B9BCBB"]);
+    const paints = [...CCI, ...CA, ...CA_DOOR, ...CCI_DOOR].filter((r) => !/galvalume/i.test(r[0])).flatMap((r) => [r[1], r[2]]).concat(CCI_PRE825.filter((r) => r[0] !== "Galvalume").map((r) => r[1]));
+    for (const h of paints) { expect(isMetallic(h), h).toBe(false); expect(resolvePaint(h).galvalume, h).toBe(false); }
+    for (const s of COLOR_SWATCHES) expect(isMetallic(s.code), s.code).toBe(s.code === "GALVALUME");
   });
 });

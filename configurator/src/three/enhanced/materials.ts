@@ -33,7 +33,8 @@ import {
  *
  * COLOR: a palette code ('WXA0090L', 'GALVALUME', 'PRINT-...') or a raw hex
  * ('#6B6360'); both resolve through config/colors.ts (unchanged). Galvalume is
- * recognized from its code AND from its palette hex (swatchHex('GALVALUME'), the CA chart hex since 12-14a), because
+ * recognized from its code AND from every Galvalume hex (config/colors.ts GALVALUME_HEXES, 12-14b: CCI colors come
+ * over as a raw hex), because
  * BuildingModel hands the trim over as a hex only; `galvalume` in a spec
  * forces it either way. Paint hexes are sRGB and are decoded to linear like
  * every other color in the builder (ColorManagement on) — the Phase-3

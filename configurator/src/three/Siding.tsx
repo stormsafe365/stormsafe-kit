@@ -2,7 +2,7 @@ import { useLayoutEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { ROOF_LIFT, SHEET_OUTSET, endBandFor, halfEndOpening, type StructureModel } from '@/engine/geometry';
 import type { BuildingColors, Opening, PanelOrientation, Wainscot, WallSide } from '@/types/building';
-import { swatchHex, isMetallic, printPanelKey } from '@/config/colors';
+import { BARE_GALVALUME_HEX, swatchHex, isMetallic, printPanelKey } from '@/config/colors';
 import { createCorrugatedTexture, type RibDirection } from './textures';
 import { useThree } from '@react-three/fiber';
 import { PANEL_BACK_HEX, PANEL_BACK_USERDATA, clipRoofUnder, oneSided, sheetSides, type Dir3, type PlanRect } from './panelBack';
@@ -327,7 +327,7 @@ export function Siding({ structure, openings, wallOrientation, roofOrientation, 
       // Underside of the roof is ALWAYS unpainted, regardless of the chosen
       // top-side roof color: bare Galvalume under the overhang (the soffit, as
       // LIVE) and the light panel back over the room (underBack, panelBack.ts).
-      underRoof: createCorrugatedTexture(swatchHex('GALVALUME'), roofDir),
+      underRoof: createCorrugatedTexture(BARE_GALVALUME_HEX, roofDir),
       underBack: createCorrugatedTexture(PANEL_BACK_HEX, roofDir),
       walls: createCorrugatedTexture(swatchHex(colors.walls), wallDir),
       wainscot: createCorrugatedTexture(swatchHex(colors.wainscot), wallDir, printPanelKey(colors.wainscot) ?? undefined),

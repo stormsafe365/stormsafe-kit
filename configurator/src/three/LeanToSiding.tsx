@@ -7,7 +7,7 @@ import { leanToFrameOutTrim } from '@/engine/frameOutFraming';
 import { clampPartitionCenter, partitionGeom } from '@/engine/partitionFit';
 import { OPENING_ID_KEY, clampWallCenter, openingIdsUnder, pressBelongsToSmaller } from '@/engine/wallFit';
 import type { BuildingColors, LeanToOpening, OpeningType, PanelOrientation, Wainscot } from '@/types/building';
-import { swatchHex, isMetallic, printPanelKey } from '@/config/colors';
+import { BARE_GALVALUME_HEX, swatchHex, isMetallic, printPanelKey } from '@/config/colors';
 import { TRUSS_CLEARANCE_FT } from '@/config/constants';
 import { useBuildingStore } from '@/store/useBuildingStore';
 import { useEditorStore } from '@/store/useEditorStore';
@@ -90,7 +90,7 @@ export function LeanToSiding({ structure, leanTos, wallOrientation, roofOrientat
       // Roof underside: bare Galvalume under the overhang (the soffit, as LIVE),
       // the light panel back over the room; the inside of every wall sheet = the
       // panel back too (panelBack.ts).
-      underRoof: createCorrugatedTexture(swatchHex('GALVALUME'), roofDir),
+      underRoof: createCorrugatedTexture(BARE_GALVALUME_HEX, roofDir),
       underBack: createCorrugatedTexture(PANEL_BACK_HEX, roofDir),
       walls: createCorrugatedTexture(swatchHex(colors.walls), wallDir),
       wainscot: createCorrugatedTexture(swatchHex(colors.wainscot), wallDir, printPanelKey(colors.wainscot) ?? undefined),

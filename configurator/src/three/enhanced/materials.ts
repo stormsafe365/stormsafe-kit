@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { isMetallic, printPanelKey, swatchHex, type PrintPanelKey } from '@/config/colors';
+import { BARE_GALVALUME_HEX, isMetallic, printPanelKey, swatchHex, type PrintPanelKey } from '@/config/colors';
 import type { PanelOrientation } from '@/types/building';
 import { ENHANCED_LOOK } from './look';
 import { PANEL_BACK_HEX, clipRoofUnder, type PlanRect } from '../panelBack';
@@ -33,7 +33,7 @@ import {
  *
  * COLOR: a palette code ('WXA0090L', 'GALVALUME', 'PRINT-...') or a raw hex
  * ('#6B6360'); both resolve through config/colors.ts (unchanged). Galvalume is
- * recognized from its code AND from its palette hex (#B8BDC2), because
+ * recognized from its code AND from its palette hex (swatchHex('GALVALUME'), the CA chart hex since 12-14a), because
  * BuildingModel hands the trim over as a hex only; `galvalume` in a spec
  * forces it either way. Paint hexes are sRGB and are decoded to linear like
  * every other color in the builder (ColorManagement on) — the Phase-3
@@ -156,7 +156,7 @@ export const ENHANCED_MATERIAL_PARAMS = {
     knob: { color: '#8b9097', metalness: 0.9, roughness: 0.22, envMapIntensity: 1 },
     hinge: { color: '#9aa0a7', metalness: 0.7, roughness: 0.4, envMapIntensity: 1 },
     /** flatMat('Light Gray', {metalness 0.6, roughness 0.4}) — painted trim env. */
-    handle: { color: 'WXA0095L', metalness: 0.6, roughness: 0.4, envMapIntensity: 0.5 },
+    handle: { color: '#9EA5A8', metalness: 0.6, roughness: 0.4, envMapIntensity: 0.5 }, // fixed (was the Light Gray code)
   },
 } as const;
 
@@ -267,7 +267,7 @@ const clipSuffix = (spec: { clipTopY?: number }) => {
   return y === undefined ? '' : `|clip${y}`;
 };
 
-/** The cache key of a spec. Specs that render identically share a key (e.g. 'GALVALUME' and '#B8BDC2'). */
+/** The cache key of a spec. Specs that render identically share a key (e.g. 'GALVALUME' and its palette hex). */
 export function materialKey(spec: EnhancedMaterialSpec): string {
   switch (spec.surface) {
     case 'wall':
@@ -293,7 +293,7 @@ export function materialKey(spec: EnhancedMaterialSpec): string {
       return `slat|${p.hex}|${p.galvalume ? 'galv' : 'paint'}|h${r3(slatHeight(spec.heightFt))}${clipSuffix(spec)}`;
     }
     case 'frame':
-      return `frame|${resolvePaint(spec.color ?? GALVALUME_CODE).hex}`;
+      return `frame|${resolvePaint(spec.color ?? BARE_GALVALUME_HEX).hex}`;
     case 'panelBack':
       return `panelBack|${spec.part}|${spec.ribs}|${spec.flipX ? 'flipX' : 'std'}${spec.interior ? '|interior' : ''}${roomSuffix(spec.room)}`;
     case 'roofUnder':
@@ -388,7 +388,7 @@ function build(spec: EnhancedMaterialSpec): { material: THREE.MeshStandardMateri
       break;
     }
     case 'roofUnder':
-      m = std({ ...P.roofUnder, color: paintColor(GALVALUME_HEX) });
+      m = std({ ...P.roofUnder, color: paintColor(normHex(BARE_GALVALUME_HEX)!) });
       if (spec.room) clipRoofUnder(m, r3room(spec.room), 'soffit');
       break;
     case 'panelBack': {
@@ -441,7 +441,7 @@ function build(spec: EnhancedMaterialSpec): { material: THREE.MeshStandardMateri
       break;
     }
     case 'frame':
-      m = std({ ...P.frame, color: paintColor(resolvePaint(spec.color ?? GALVALUME_CODE).hex) });
+      m = std({ ...P.frame, color: paintColor(resolvePaint(spec.color ?? BARE_GALVALUME_HEX).hex) });
       break;
     case 'hardware': {
       const h = P.hardware[spec.part];

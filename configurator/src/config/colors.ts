@@ -13,24 +13,31 @@ export interface ColorSwatch {
 export const COLOR_SWATCHES: ColorSwatch[] = [
   // Hexes mirror the program's COLORS array (quote-builder.html) so the 3D
   // swatch matches exactly what the customer picks in the pricing program.
-  { code: 'WXA0090L', name: 'Charcoal', hex: '#6B6360' },
-  { code: 'WXA0095L', name: 'Light Gray', hex: '#9EA5A8' },
-  { code: 'WXA0107L', name: 'Black', hex: '#1A1A1A' },
-  { code: 'WXB1008L', name: 'Cocoa Brown', hex: '#5C3A2E' },
-  { code: 'WXD0038L', name: 'Light Stone', hex: '#C9B99A' },
-  { code: 'WXD0045L', name: 'Ivory', hex: '#EDD5C0' },
-  { code: 'WXD0046L', name: 'Sahara Tan', hex: '#B8956A' },
-  { code: 'WXD0047L', name: 'Clay', hex: '#9E8880' },
-  { code: 'WXL0027L', name: 'Hawaiian Blue', hex: '#3A6B8A' },
-  { code: 'WXR0077L', name: 'Barn Red', hex: '#7D3030' },
-  { code: 'WXD0049L', name: 'Bright White', hex: '#DDDDE8' },
-  { code: 'WXG0020L', name: 'Ivy Green', hex: '#1E4D3A' },
-  { code: 'WXR0084', name: 'Bright Red', hex: '#BC1E2D' },
-  { code: 'WXB107L', name: 'Burnished Slate', hex: '#555A4A' },
-  { code: 'GALVALUME', name: 'Galvalume', hex: '#B8BDC2', metallic: true },
-  { code: 'WXR0081L', name: 'Burgundy', hex: '#4A1E2A' },
-  { code: 'KM2Y49352', name: 'Copper Penny', hex: '#C47F2A' },
+  // 12-14a: = the CA Master Price Book 7/16/26 p23 chart (owner: "ALL COLORS NEED TO MATCH").
+  { code: 'WXA0090L', name: 'Charcoal', hex: '#615B5D' },
+  { code: 'WXA0095L', name: 'Light Gray', hex: '#9997A0' },
+  { code: 'WXA0107L', name: 'Black', hex: '#0E0F10' },
+  { code: 'WXB1008L', name: 'Cocoa Brown', hex: '#61443F' },
+  { code: 'WXD0038L', name: 'Light Stone', hex: '#C9B6AA' },
+  { code: 'WXD0045L', name: 'Ivory', hex: '#E7CCBD' },
+  { code: 'WXD0046L', name: 'Sahara Tan', hex: '#B59480' },
+  { code: 'WXD0047L', name: 'Clay', hex: '#968883' },
+  { code: 'WXL0027L', name: 'Hawaiian Blue', hex: '#496D83' },
+  { code: 'WXR0077L', name: 'Barn Red', hex: '#873F39' },
+  { code: 'WXD0049L', name: 'Bright White', hex: '#D5D0D7' },
+  { code: 'WXG0020L', name: 'Ivy Green', hex: '#1A4339' },
+  { code: 'WXR0084', name: 'Bright Red', hex: '#9E282A' },
+  { code: 'WXB107L', name: 'Burnished Slate', hex: '#5A534D' },
+  { code: 'GALVALUME', name: 'Galvalume', hex: '#CACACA', metallic: true },
+  { code: 'WXR0081L', name: 'Burgundy', hex: '#58353B' },
+  { code: 'KM2Y49352', name: 'Copper Penny', hex: '#B87333' },
 ];
+
+/**
+ * Bare (unpainted) Galvalume for the surfaces that are NOT a color pick: the roof underside / soffit and the steel frame.
+ * The look before 12-14a; the Galvalume COLOR pick (roof / walls / trim) is the chart hex above.
+ */
+export const BARE_GALVALUME_HEX = '#B8BDC2';
 
 const BY_CODE: Record<string, ColorSwatch> = Object.fromEntries(
   COLOR_SWATCHES.map((s) => [s.code, s]),

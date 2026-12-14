@@ -86,6 +86,8 @@ const L_LIMIT = lum([0xe5, 0xe7, 0xeb]); // "no background darker than #e5e7eb"
 const mi = html.indexOf('var MANUFACTURERS = {');
 const PAINT = new Set((html.slice(mi, html.indexOf('function MFR()', mi)).match(/#[0-9a-fA-F]{6}\b/g) || []).map(hex));
 ['#9ea4aa', '#dde1e4', '#a8adb2', '#e6e9eb', '#999fa5', '#cfd3d6', '#b8bdc2', '#9ea5a8', '#1a1a1a', '#6b6360'].forEach((c) => PAINT.add(c));
+// 12-14a: the fixtures were printed with the older palette hexes (the COLOR_LEGACY_HEX keys): still paint swatches
+{ const li = html.indexOf('var COLOR_LEGACY_HEX = {'); (html.slice(li, html.indexOf('};', li)).match(/#[0-9a-fA-F]{6}\b/g) || []).forEach((c) => PAINT.add(hex(c))); }
 
 type Finding = { c: string; where: string };
 function scan(doc: string) {

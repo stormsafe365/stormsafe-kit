@@ -157,6 +157,39 @@ export function rollupSizes(d: Pick<WebDesign, 'width' | 'length' | 'height'>, w
 export const walkDoorFitsHeight = (wallH: number) => wallH >= Math.ceil(WALK_DOOR_H_FT + 0.3);
 export const windowFitsHeight = (wallH: number, hFt: number) => wallH >= WINDOW_SILL_FT + hFt + 0.3;
 
+// ─── Window height off the floor (the sill) ─────────────────────────────────
+// Owner 12/14/26: a quote's windows sit where the rep put them (the program's "Sill height" box, ¼′ steps); the page
+// used to pin every window at 4′2″ and reset the quote's heights. Now a window / window-type opening on the main
+// building, and a window-type opening on a lean-to, carries its own height. A lean-to WINDOW stays at 4′2″: the
+// program's lean-to window row has no sill box, so a pick there would have nowhere to land.
+/** The sill picks offered: every ½′ from 1′ up to what fits (window + 0.3′ header), plus the standard 4′2″. */
+export const SILL_MIN = 1;
+export const SILL_STEP = 0.5;
+export const isStandardSill = (sill: number) => Math.abs(sill - WINDOW_SILL_FT) < 1 / 96;
+export const sillFits = (wallH: number, hFt: number, sill: number) => wallH >= sill + hFt + 0.3 - 1e-9;
+export function sillOptions(wallH: number, hFt: number): number[] {
+  const out: number[] = [];
+  for (let s = SILL_MIN; sillFits(wallH, hFt, s); s += SILL_STEP) out.push(s);
+  if (sillFits(wallH, hFt, WINDOW_SILL_FT)) out.push(WINDOW_SILL_FT);
+  return out.sort((a, b) => a - b);
+}
+/** The option nearest a value (the value itself when it is one). */
+export function nearestSill(options: number[], sill: number): number {
+  if (!options.length) return WINDOW_SILL_FT;
+  return options.reduce((b, x) => (Math.abs(x - sill) < Math.abs(b - sill) - 1e-9 ? x : b), options[0]);
+}
+/**
+ * The sill a loaded / typed value settles to: the standard exactly (whatever the wall), else a ¼′ step (the program's
+ * box) between the floor and what fits under the header. Missing or not a number = the standard.
+ */
+export function settleSill(raw: unknown, wallH: number, hFt: number): number {
+  const v = typeof raw === 'number' && Number.isFinite(raw) ? raw : WINDOW_SILL_FT;
+  if (isStandardSill(v)) return WINDOW_SILL_FT;
+  const max = Math.floor((wallH - hFt - 0.3) * 4 + 1e-9) / 4;
+  if (max < 0) return WINDOW_SILL_FT;
+  return Math.min(Math.max(0, Math.round(v * 4) / 4), max);
+}
+
 // ─── Lean-tos ───────────────────────────────────────────────────────────────
 
 export const leanToIsEave = (side: LeanToSide) => side === 'Left Eave' || side === 'Right Eave';

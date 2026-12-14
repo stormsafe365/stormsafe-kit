@@ -439,6 +439,7 @@ function LeanToCard({ lt, index }: { lt: WebLeanTo; index: number }) {
             sizes={leanToRollupSizes(lt, o.wall, run)}
             maxFrameW={run - 2}
             maxFrameH={lt.lowLeg - 1}
+            wallH={lt.lowLeg}
             posFrom="the left end of the wall"
             posMax={run - o.w}
             impact={impact}

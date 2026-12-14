@@ -21,7 +21,7 @@ import { WALL_LABEL, cloneDesign, type OpeningKind, type WebDesign, type WebOpen
 import { nextFreeId } from '../model/normalize';
 import { maxQty, respaceWithSame, spreadPositions, whyNoMore } from '../model/addMany';
 import { CUSTOMER_REF } from '../model/positions';
-import { isEave, openingWalls, pitchRise, rollupFits, walkDoorFitsHeight, wallLength, windowFitsHeight } from '../model/rules';
+import { isEave, isStandardSill, nearestSill, openingWalls, pitchRise, rollupFits, sillOptions, walkDoorFitsHeight, wallLength, windowFitsHeight } from '../model/rules';
 import {
   defaultPreset,
   fmtFt,
@@ -54,6 +54,8 @@ const plural = (k: OpeningKind, n: number) => NOUN[k][n === 1 ? 0 : 1];
 const article = (k: OpeningKind) => (/^[aeio]/.test(NOUN[k][0]) ? 'an' : 'a');
 const camWall = (w: WebWall) => (w === 'partition' ? 'front' : w);
 const NO_ROOM = 'There isn’t room for that on this wall (openings keep 1′ from corners and from each other).';
+/** "4′2″ — standard" / "3′" for the Height off the floor pick. */
+export const sillLabel = (v: number) => `${ft(v)}${isStandardSill(v) ? ' — standard' : ''}`;
 
 /** Roll-up widths that physically fit on the wall now (free room, or by spreading the same doors out) - as before. */
 export function fitWidths<T extends number>(d: WebDesign, wall: WebWall, widths: readonly T[]): T[] {
@@ -96,6 +98,8 @@ export function PartSheet({ target, onClose, onDone }: { target: SheetTarget; on
   const [seal, setSeal] = useState(editing?.seal === true);
   const [style, setStyle] = useState(editing?.style ?? 'std');
   const [frame, setFrame] = useState<'door' | 'window'>(editing?.frame === 'window' ? 'window' : 'door');
+  // a window's height off the floor (its sill): the placed part's own, else the standard 4′2″
+  const [sill, setSill] = useState<number>(editing?.sill ?? WINDOW_SILL_FT);
   const [lowerTo, setLowerTo] = useState<number | null>(null);
 
   // the design without the part being changed (edit), else the design
@@ -131,6 +135,10 @@ export function PartSheet({ target, onClose, onDone }: { target: SheetTarget; on
   const w = size.w;
   const h = kind === 'frame' && frame === 'window' ? Math.min(size.h, 3) : size.h;
   const winStyle = kind === 'window' ? windowStyleFor(style, Math.round(h * 12)) : style;
+  // Height off the floor: offered on windows and window-type openings; the pick snaps to what fits this wall
+  const wantsSill = kind === 'window' || (kind === 'frame' && frame === 'window');
+  const sillOpts = useMemo(() => (wantsSill && h ? sillOptions(d.height, h) : []), [wantsSill, d.height, h]);
+  const sillUsed = wantsSill ? nearestSill(sillOpts, sill) : 0;
 
   // ids for the new part(s): fixed while the sheet is open (the model keeps the same door while it moves)
   const newIds = useMemo(() => {
@@ -146,7 +154,7 @@ export function PartSheet({ target, onClose, onDone }: { target: SheetTarget; on
   }, []);
 
   const make = (id: string, pos: number): WebOpening => {
-    const o: WebOpening = { ...(editing ?? {}), id, kind, wall, w, h, sill: kind === 'window' ? (editing?.sill ?? WINDOW_SILL_FT) : 0, pos } as WebOpening;
+    const o: WebOpening = { ...(editing ?? {}), id, kind, wall, w, h, sill: wantsSill ? sillUsed : 0, pos } as WebOpening;
     if (kind === 'rollup') {
       o.color = color;
       if (hoist) o.hoist = true;
@@ -229,7 +237,7 @@ export function PartSheet({ target, onClose, onDone }: { target: SheetTarget; on
       info: respace ? `The ${NOUN[kind][1]} there are spaced out evenly to make room.` : null,
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [d, base, wall, kind, w, h, qty, posMode, exactPos, color, hoist, seal, style, winStyle, frame, lowerTo, editing, rollupsThere]);
+  }, [d, base, wall, kind, w, h, qty, posMode, exactPos, color, hoist, seal, style, winStyle, frame, wantsSill, sillUsed, lowerTo, editing, rollupsThere]);
 
   // How many: as many as really fit at this size (addMany.maxQty: the no-overlap rule + the garage-door height rule)
   const startD: WebDesign = useMemo(
@@ -420,6 +428,15 @@ export function PartSheet({ target, onClose, onDone }: { target: SheetTarget; on
           onChange={setFrame}
         />
       )}
+      {wantsSill && sillOpts.length ? (
+        <Select<number>
+          label="Height off the floor"
+          value={sillUsed}
+          options={sillOpts.map((v) => ({ value: v, label: sillLabel(v) }))}
+          onChange={setSill}
+          hint="Where the bottom of the window sits. Most windows sit 4′2″ up."
+        />
+      ) : null}
       {kind === 'rollup' && w && h ? <DoorAddOns w={w} h={h} hoist={hoist} seal={seal} onHoist={setHoist} onSeal={setSeal} /> : null}
       {mostFit >= 1 ? <QtyField value={qty} max={mostFit} onChange={setQty} reason={qty >= mostFit ? qtyWhy : null} /> : null}
 
@@ -532,7 +549,7 @@ export function WallPreview({ d, wall, picked, refused }: { d: WebDesign; wall: 
           .map((o) => {
             const on = picked.includes(o.id);
             const x = viewerX(d, wall, o.pos, o.w);
-            const y0 = o.kind === 'window' ? o.sill : o.kind === 'frame' && o.frame === 'window' ? Math.max(0, Math.min(WINDOW_SILL_FT, H - o.h - 0.5)) : 0;
+            const y0 = o.kind === 'window' || (o.kind === 'frame' && o.frame === 'window') ? Math.max(0, Math.min(o.sill, H - o.h)) : 0;
             const cls = `wp-part${on ? ' on' : ''}${on && refused ? ' bad' : ''}`;
             return (
               <g key={o.id} className={cls} style={{ transform: `translate(${sx(x)}px, ${sy(y0 + o.h)}px)` }}>

@@ -57,6 +57,7 @@ import {
   wallLength,
   widthOptions,
   CORNER_CLEAR,
+  settleSill,
 } from './rules';
 import { q8 } from './positions';
 
@@ -88,8 +89,18 @@ function fitRollup(w: number, h: number, fits: (w: number, h: number) => boolean
   return { w: nw, h: hs.length ? hs[hs.length - 1] : ROLLUP_HEIGHTS[0] };
 }
 
-/** Size + look of an opening from its kind (impact swaps walk doors / windows to the rated ones). */
-function normalizeParts<T extends WebOpening | WebLeanToOpening>(o: T, impact: boolean, maxW: number, maxH: number, rollFits: (w: number, h: number) => boolean): T {
+/**
+ * Size + look of an opening from its kind (impact swaps walk doors / windows to the rated ones).
+ * `windowSillFixed` = a window's sill stays the standard 4′2″ (lean-to windows: the program has no box for it).
+ */
+function normalizeParts<T extends WebOpening | WebLeanToOpening>(
+  o: T,
+  impact: boolean,
+  maxW: number,
+  maxH: number,
+  rollFits: (w: number, h: number) => boolean,
+  windowSillFixed = false,
+): T {
   const out = { ...o };
   delete out.style;
   delete out.chosen;
@@ -131,13 +142,15 @@ function normalizeParts<T extends WebOpening | WebLeanToOpening>(o: T, impact: b
     out.style = style;
     out.w = t.wIn / 12;
     out.h = t.hIn / 12;
-    out.sill = WINDOW_SILL_FT;
+    // its height off the floor (owner 12/14/26): the customer's own, or the quote's; the standard where none is kept
+    out.sill = windowSillFixed ? WINDOW_SILL_FT : settleSill(o.sill, maxH, out.h);
   } else {
     out.kind = 'frame';
     out.frame = o.frame === 'window' ? 'window' : 'door';
-    out.sill = out.frame === 'window' ? WINDOW_SILL_FT : 0;
     out.w = q8(clamp(num(o.w, 4), 1, Math.max(1, maxW)));
-    out.h = q8(clamp(num(o.h, 7), 1, Math.max(1, maxH - out.sill)));
+    const h0 = q8(clamp(num(o.h, 7), 1, Math.max(1, maxH)));
+    out.sill = out.frame === 'window' ? settleSill(o.sill, maxH, h0) : 0;
+    out.h = q8(clamp(h0, 1, Math.max(1, maxH - out.sill)));
   }
   return out;
 }
@@ -280,7 +293,7 @@ export function normalizeDesign(input: WebDesign, impact: boolean): WebDesign {
       if (!oid || loIds.has(oid)) oid = nextFreeId('lo', loIds);
       loIds.add(oid);
       const len = leanToWallLength(out, lt, wall);
-      const part = normalizeParts({ ...ro, id: oid, wall }, impact, len - 2, lowLeg, (a, b) => leanToRollupFits(lt, wall, a, b));
+      const part = normalizeParts({ ...ro, id: oid, wall }, impact, len - 2, lowLeg, (a, b) => leanToRollupFits(lt, wall, a, b), true);
       part.pos = q8(clamp(num(ro.pos, CORNER_CLEAR), 0, Math.max(0, len - part.w)));
       lt.openings.push(part);
     }

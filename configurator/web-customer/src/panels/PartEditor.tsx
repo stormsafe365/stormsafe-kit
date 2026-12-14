@@ -8,7 +8,7 @@ import { ROLLUP_COLORS, WALK_DOORS, WINDOWS, windowType, walkDoorType } from '..
 import type { OpeningKind, WebLeanToOpening, WebOpening } from '../model/design';
 import { Note, Select, Stepper, Segmented, ft, inch } from './ui';
 import { DoorAddOns } from './DoorAddOns';
-import { hoistIncluded } from '../model/rules';
+import { hoistIncluded, isStandardSill, nearestSill, sillOptions } from '../model/rules';
 
 export const KIND_LABEL: Record<OpeningKind, string> = {
   // customer words (walkthroughs 10/16/26: "Roll-up" / "Framed" meant nothing to a first-time buyer)
@@ -25,8 +25,12 @@ export function partTitle(o: WebOpening | WebLeanToOpening): string {
   return `Opening (no door) ${ft(o.w)} × ${ft(o.h)}`;
 }
 
-/** " · chain hoist · brush seal" on a roll-up door's line (the hoist a size comes with: "chain hoist included"); '' otherwise. */
+/**
+ * " · chain hoist · brush seal" on a roll-up door's line (the hoist a size comes with: "chain hoist included");
+ * " · 3′ off the floor" on a window / window-type opening that is not at the standard 4′2″; '' otherwise.
+ */
 export function addOnText(o: WebOpening | WebLeanToOpening): string {
+  if (o.kind === 'window' || (o.kind === 'frame' && o.frame === 'window')) return isStandardSill(o.sill) ? '' : ` · ${ft(o.sill)} off the floor`;
   if (o.kind !== 'rollup') return '';
   const hoist = hoistIncluded(o.w, o.h) ? 'chain hoist included' : o.hoist ? 'chain hoist' : '';
   return [hoist, o.seal ? 'brush seal' : ''].filter(Boolean).map((s) => ` · ${s}`).join('');
@@ -39,6 +43,8 @@ export interface PartEditorProps {
   sizes: { widths: number[]; heights: number[] };
   maxFrameW: number;
   maxFrameH: number;
+  /** The wall's height (a lean-to's low leg): what a window-type opening's height off the floor can be. */
+  wallH: number;
   /** "the front end" — what the position number is measured from. */
   posFrom: string;
   posMax: number;
@@ -144,6 +150,14 @@ export function PartEditor(p: PartEditorProps) {
             <Stepper label="Width" value={o.w} min={1} max={Math.max(1, p.maxFrameW)} onChange={(w) => run(p.onPatch({ w }))} />
             <Stepper label="Height" value={o.h} min={1} max={Math.max(1, p.maxFrameH)} onChange={(h) => run(p.onPatch({ h }))} />
           </>
+        )}
+        {o.kind === 'frame' && o.frame === 'window' && sillOptions(p.wallH, o.h).length > 0 && (
+          <Select<number>
+            label="Height off the floor"
+            value={nearestSill(sillOptions(p.wallH, o.h), o.sill)}
+            options={sillOptions(p.wallH, o.h).map((v) => ({ value: v, label: `${ft(v)}${isStandardSill(v) ? ' — standard' : ''}` }))}
+            onChange={(sill) => run(p.onPatch({ sill }))}
+          />
         )}
       </div>
       <Stepper

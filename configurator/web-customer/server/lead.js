@@ -1,5 +1,11 @@
 // POST /api/lead?k=<key>&kind=chat|form — a website lead from Wix Automations (owner 11/4/26: the Wix
 // chat form and the "Start Your Project" form go straight into the CRM).
+// POST /api/lead?k=<site key>&kind=site — a lead from one of the website's own pages (stormsafe365.github.io,
+// e.g. the Contact page), sent by the visitor's browser after the page's Formspree email (owner 12/15/26).
+// It has its OWN key (the Wix key never leaves the Wix automations; the site key is public in the page),
+// its own daily cap in the database, must come from a partner site (Origin), carries the page's name
+// ("page") and a hidden "website" box (honeypot: filled in = a bot, answered ok, nothing saved).
+// CRM db/migrations/027_website_form_key.sql: submit_site_lead() holds the site key's SHA-256.
 //
 // Wix's "Send HTTP request" action posts JSON. This reads the person out of it and calls
 // submit_web_lead() (CRM db/migrations/026_web_leads.sql), which makes the New Lead or puts the message on
@@ -14,7 +20,7 @@
 //     name, ZIP, message text); nothing else is copied (it is full of ids).
 // Plain JS (no build step), pure functions so the tests can run them in Node.
 
-import { json, readLimited } from './core.js';
+import { json, readLimited, corsHeaders, PARTNER_ORIGINS } from './core.js';
 
 export const LEAD_MAX_BODY = 64000; // bytes
 export const KEY_RE = /^[A-Za-z0-9_-]{20,200}$/;
@@ -163,32 +169,62 @@ function parseBody(text, type) {
   }
 }
 
+export const SITE_PAGE_MAX = 80;
+
 export async function handleLead(request, cfg, f = fetch, log = console.log) {
-  if (request.method !== 'POST') return json({ ok: false, error: 'method' }, 405);
+  // CORS only for the website's pages (a browser); Wix's server sends no Origin, so it gets {} as before.
+  const origin = request.headers.get('Origin');
+  const cors = corsHeaders(origin);
+  const out = (b, status = 200) => json(b, status, cors);
+  if (request.method === 'OPTIONS') {
+    // a website page's browser asking whether it may post: yes (for a day); anyone else: no
+    if (!cors['Access-Control-Allow-Origin']) return new Response(null, { status: 403, headers: { 'Cache-Control': 'no-store' } });
+    return new Response(null, { status: 204, headers: { ...cors, 'Access-Control-Allow-Methods': 'POST', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '86400', 'Cache-Control': 'no-store' } });
+  }
+  if (request.method !== 'POST') return out({ ok: false, error: 'method' }, 405);
   const url = new URL(request.url);
   const key = url.searchParams.get('k') || request.headers.get('X-Lead-Key') || '';
-  if (!KEY_RE.test(key)) return json({ ok: false, error: 'bad_key' }, 403);
-  if (Number(request.headers.get('Content-Length') || 0) > LEAD_MAX_BODY) return json({ ok: false, error: 'too_long' }, 413);
+  if (!KEY_RE.test(key)) return out({ ok: false, error: 'bad_key' }, 403);
+  if (Number(request.headers.get('Content-Length') || 0) > LEAD_MAX_BODY) return out({ ok: false, error: 'too_long' }, 413);
   const text = await readLimited(request, LEAD_MAX_BODY);
-  if (text === null) return json({ ok: false, error: 'too_long' }, 413);
+  if (text === null) return out({ ok: false, error: 'too_long' }, 413);
   const body = parseBody(text, request.headers.get('Content-Type'));
-  if (body === null) return json({ ok: false, error: 'bad_body' }, 400);
+  if (body === null) return out({ ok: false, error: 'bad_body' }, 400);
   const kind = String(url.searchParams.get('kind') || (typeof body.kind === 'string' ? body.kind : '')).toLowerCase().trim();
-  if (kind !== 'chat' && kind !== 'form') return json({ ok: false, error: 'bad_kind' }, 400);
-  const p = pickLead(body);
+  if (kind !== 'chat' && kind !== 'form' && kind !== 'site') return out({ ok: false, error: 'bad_kind' }, 400);
+  let src = body;
+  let page = '';
+  if (kind === 'site') {
+    // only the website's own pages send these (the browser sets Origin; it cannot be left out by a page)
+    if (!origin || !PARTNER_ORIGINS.has(origin)) return out({ ok: false, error: 'origin' }, 403);
+    const { website, page: pg, kind: _kind, ...rest } = body;
+    if (scalar(website)) {
+      // honeypot: a person never sees the "website" box. Pretend it worked; store nothing.
+      log('lead site: honeypot');
+      return out({ ok: true, result: 'new' });
+    }
+    page = clip(scalar(pg), SITE_PAGE_MAX);
+    src = rest;
+  }
+  const p = pickLead(src);
+  // chat / form: exactly the call of 11/4. site: its own database function (its own key + daily cap).
+  const fn = kind === 'site' ? 'submit_site_lead' : 'submit_web_lead';
+  const args = kind === 'site'
+    ? { p_key: key, p_page: page, p_name: p.name, p_email: p.email, p_phone: p.phone, p_zip: p.zip, p_message: p.message }
+    : { p_key: key, p_kind: kind, p_name: p.name, p_email: p.email, p_phone: p.phone, p_zip: p.zip, p_message: p.message };
   try {
-    const res = await rpc(cfg, 'submit_web_lead', { p_key: key, p_kind: kind, p_name: p.name, p_email: p.email, p_phone: p.phone, p_zip: p.zip, p_message: p.message }, f);
+    const res = await rpc(cfg, fn, args, f);
     if (res.ok) {
       const result = String(await res.json());
       // never the person's details: what came in is in the CRM's web_leads log
       log(`lead ${kind}: ${result}; fields ${Object.keys(body).slice(0, 30).join(',')}; found ${['name', 'email', 'phone', 'zip', 'message'].filter((k) => p[k]).join(',') || 'nothing'}`);
-      return json({ ok: true, result });
+      return out({ ok: true, result });
     }
     const code = await rpcError(res);
     log(`lead ${kind}: refused ${code}`);
     const status = code === 'bad_key' ? 403 : code === 'busy' ? 429 : code === 'server' ? 502 : 400;
-    return json({ ok: false, error: code }, status);
+    return out({ ok: false, error: code }, status);
   } catch {
-    return json({ ok: false, error: 'server' }, 502);
+    return out({ ok: false, error: 'server' }, 502);
   }
 }

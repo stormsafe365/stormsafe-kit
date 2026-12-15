@@ -120,3 +120,54 @@ describe('handleLead', () => {
     expect(lines[0]).not.toMatch(/Secret|secret@|5617192294|private/);
   });
 });
+
+// Website pages (owner 12/15/26): kind=site, its own key, sent by the visitor's browser from a partner site.
+describe('handleLead: website pages (kind=site)', () => {
+  const GH = { Origin: 'https://stormsafe365.github.io' };
+  it('sends the person + the page name (p_page) and answers with CORS for the page', async () => {
+    const db = fakeDb('new');
+    const r = await handleLead(req({ fname: 'Daniel', lname: 'P', email: 'd@x.com', phone: '8045550100', zip: '34997', building: 'Commercial', message: 'Bodyshop 200x60', page: 'Contact page', website: '' }, { kind: 'site', headers: GH }), CFG, db.f, quiet);
+    expect(r.status).toBe(200);
+    expect(await r.json()).toEqual({ ok: true, result: 'new' });
+    expect(r.headers.get('Access-Control-Allow-Origin')).toBe('https://stormsafe365.github.io');
+    expect(db.calls[0].url).toBe('https://db.example.supabase.co/rest/v1/rpc/submit_site_lead');
+    expect(db.calls[0].args).toEqual({ p_key: KEY, p_page: 'Contact page', p_name: 'Daniel P', p_email: 'd@x.com', p_phone: '8045550100', p_zip: '34997', p_message: 'Bodyshop 200x60\nbuilding: Commercial' });
+  });
+  it('the honeypot (website box filled) answers ok and never reaches the database', async () => {
+    const db = fakeDb('new');
+    const r = await handleLead(req({ name: 'Bot', email: 'bot@x.com', website: 'http://spam.example' }, { kind: 'site', headers: GH }), CFG, db.f, quiet);
+    expect(r.status).toBe(200);
+    expect(await r.json()).toEqual({ ok: true, result: 'new' });
+    expect(db.calls).toHaveLength(0);
+  });
+  it('only from the partner sites: no Origin or another site is refused before the database', async () => {
+    const db = fakeDb('new');
+    expect((await handleLead(req({ email: 'j@x.com' }, { kind: 'site' }), CFG, db.f, quiet)).status).toBe(403);
+    expect((await handleLead(req({ email: 'j@x.com' }, { kind: 'site', headers: { Origin: 'https://evil.example' } }), CFG, db.f, quiet)).status).toBe(403);
+    expect(db.calls).toHaveLength(0);
+  });
+  it('preflight: 204 with CORS for a partner site, 403 for anyone else', async () => {
+    const ok = await handleLead(new Request('https://stormsafe-design.pages.dev/api/lead?kind=site', { method: 'OPTIONS', headers: GH }), CFG, fakeDb().f, quiet);
+    expect(ok.status).toBe(204);
+    expect(ok.headers.get('Access-Control-Allow-Origin')).toBe('https://stormsafe365.github.io');
+    expect(ok.headers.get('Access-Control-Allow-Methods')).toBe('POST');
+    expect(ok.headers.get('Access-Control-Allow-Headers')).toBe('Content-Type');
+    const no = await handleLead(new Request('https://stormsafe-design.pages.dev/api/lead', { method: 'OPTIONS', headers: { Origin: 'https://evil.example' } }), CFG, fakeDb().f, quiet);
+    expect(no.status).toBe(403);
+    expect(no.headers.get('Access-Control-Allow-Origin')).toBeNull();
+  });
+  it('the database refusing the site key comes back as 403 with CORS (so the page can read it)', async () => {
+    const r = await handleLead(req({ email: 'j@x.com' }, { kind: 'site', headers: GH }), CFG, fakeDb('bad_key', 400).f, quiet);
+    expect(r.status).toBe(403);
+    expect(r.headers.get('Access-Control-Allow-Origin')).toBe('https://stormsafe365.github.io');
+  });
+  it('Wix chat / form are unchanged: 7 arguments (no p_page), page + website copied as before, no CORS header', async () => {
+    const db = fakeDb('new');
+    const r = await handleLead(req({ name: 'W', email: 'w@x.com', page: 'Home', website: 'x' }, { kind: 'form' }), CFG, db.f, quiet);
+    expect(r.status).toBe(200);
+    expect(r.headers.get('Access-Control-Allow-Origin')).toBeNull();
+    expect(db.calls[0].url).toBe('https://db.example.supabase.co/rest/v1/rpc/submit_web_lead');
+    expect(Object.keys(db.calls[0].args)).toEqual(['p_key', 'p_kind', 'p_name', 'p_email', 'p_phone', 'p_zip', 'p_message']);
+    expect(db.calls[0].args.p_message).toBe('page: Home');
+  });
+});

@@ -8252,6 +8252,7 @@ function refreshLTAccQty(ae,fresh){
   var iw=ltAccItemWidth(ae), wl=ltAccWallLen(ae);
   var max=(iw>0&&wl>0)?Math.max(1,Math.floor(wl/(iw+1))):3;
   max=Math.min(max,24); // sanity ceiling
+  if(ae.getAttribute('data-fin')==='1'){ var _fn=parseInt(((ae.closest('.lte')||{}).querySelector?ae.closest('.lte').querySelector('.lt-fin-n'):null)&&ae.closest('.lte').querySelector('.lt-fin-n').value)||1; if(_fn>max) max=_fn; } // 12-16a: the count is the lean-to's, sized to fit by ltFinCalc
   var cur=parseInt(qEl.value)||1;
   var html=''; for(var i=1;i<=max;i++) html+='<option value="'+i+'">'+i+'</option>';
   qEl.innerHTML=html;
@@ -8746,6 +8747,119 @@ function getLTWalls(el){
     frontP:(LT_END_P[fv]||0), backP:(LT_END_P[bv]||0), sideP:(LT_SIDE_P[sv]||0)
   };
 }
+// ── 12-16a: FINISHED – FRAMED OPENINGS (owner 12/16/26) ────────────────────────────────────────────
+// The most-requested finished lean-to as ONE pick: front + back Gable Only, outer side wall Closed, N equal framed openings
+// along the outer side wall - 2' before the first, 2' between, 2' after the last, 2' header (so W = (L - 2(N+1)) / N, H = low
+// leg - 2). It is a shortcut over what exists: the entry is a CUSTOM lean-to (walls set, selects hidden) with ONE managed
+// framed-opening row (Custom Frame Out, outer wall, Auto-spaced = the program's equal gaps = exactly 2', side frames by the
+// truss check as on any framed opening). Prices, 3D, drawings, quote rows and saves read those fields as always: no price rule
+// of its own. The managed row (data-fin) follows the lean-to length, the low leg and the count on every pass; its size, type,
+// wall and position boxes are locked, the rest (nothing else matters on a frame-out) stays. Other rows on the lean-to (a walk
+// door on a gable end...) are the rep's as before. Picking another Sides & Ends mode releases the row as a plain row.
+var LT_FIN_GAP=2, LT_FIN_HDR=2, LT_FIN_TYPE='Framed Opening — Custom Frame Out (Custom Size)', LT_FIN_MIN_W=3, LT_FIN_MAX_W=20;
+function ltFinOn(el){ return !!(el&&el.querySelector&&((el.querySelector('.lt-fin')||{}).value==='1')); }
+function ltFinRow(el){ return el?el.querySelector('.lt-acc-e[data-fin="1"]'):null; }
+// The opening size for N openings on this lean-to ('' issue = valid). Widths land on the 1/8" grid (rounded DOWN so the gaps
+// never shrink under 2'); the height is the low leg less the 2' header.
+function ltFinCalc(el,n){
+  var L=parseFloat((el.querySelector('.ltl2')||{}).value)||0, d=getLTDims(el), h=d.h;
+  n=parseInt(n)||1;
+  var w=(L-LT_FIN_GAP*(n+1))/n, oh=h-LT_FIN_HDR, issue='';
+  w=Math.floor(w*8+1e-9)/8;
+  if(!(L>0)) issue='Enter the lean-to length first.';
+  else if(w<LT_FIN_MIN_W) issue=n+' opening'+(n>1?'s':'')+' on a '+_dimFtIn(L)+' lean-to: each would be only '+(w>0?_dimFtIn(Math.max(0,w)):'0')+' wide after the 2\' before, between and after - the smallest framed opening is '+LT_FIN_MIN_W+'\'. Pick fewer openings or a longer lean-to.';
+  else if(w>LT_FIN_MAX_W) issue=n+' opening'+(n>1?'s':'')+' on a '+_dimFtIn(L)+' lean-to: each would be '+_dimFtIn(w)+' wide - the widest framed opening the program prices is '+LT_FIN_MAX_W+'\'. Pick more openings.';
+  else if(oh<1) issue='The low leg is only '+_dimFtIn(h)+': no room for an opening under a 2\' header. Raise the low leg.';
+  return {n:n, L:L, w:w, h:oh, low:h, issue:issue, fits:!issue};
+}
+// The count pick lists only counts that make a valid opening (the current pick is always kept, flagged when it stopped fitting).
+function ltFinNOptions(el,keep){
+  var sel=el.querySelector('.lt-fin-n'); if(!sel) return;
+  var cur=keep!=null?keep:(parseInt(sel.value)||1), html='', any=false;
+  for(var n=1;n<=24;n++){ var c=ltFinCalc(el,n); if(c.fits||n===cur){ html+='<option value="'+n+'"'+(c.fits?'':' data-bad="1"')+'>'+n+(c.fits?' — '+_dimFtIn(c.w)+' × '+_dimFtIn(c.h):' — does not fit')+'</option>'; if(c.fits) any=true; } }
+  if(!any&&!html) html='<option value="1">1 — does not fit</option>';
+  sel.innerHTML=html; sel.value=String(cur);
+  if(sel.value!==String(cur)) sel.value=sel.options[0].value;
+}
+// Turn the mode on: walls gable / gable / closed, the count from what fits (1 when nothing does), one managed row.
+function ltFinStart(el){
+  var f=el.querySelector('.lt-wall-front'), b=el.querySelector('.lt-wall-back'), sd=el.querySelector('.lt-wall-side');
+  if(f) f.value='gable'; if(b) b.value='gable'; if(sd) sd.value='closed';
+  var sel=el.querySelector('.lt-fin-n');
+  if(sel&&!ltFinRow(el)){ var n=parseInt(sel.value)||1; if(!ltFinCalc(el,n).fits){ for(var k=1;k<=24;k++){ if(ltFinCalc(el,k).fits){ n=k; break; } } } ltFinNOptions(el,n); }
+  ltFinAdopt(el);
+}
+// The managed row: an existing outer-wall Custom Frame Out row is adopted (a restored save), else one is added.
+function ltFinAdopt(el){
+  if(ltFinRow(el)) return ltFinRow(el);
+  var row=null;
+  el.querySelectorAll('.lt-acc-e').forEach(function(ae){
+    if(row) return;
+    if(((ae.querySelector('.lt-acc-type')||{}).value)==='frameout' && ((ae.querySelector('.lt-acc-loc')||{}).value)==='outer' && ((ae.querySelector('.lt-acc-fo-type')||{}).value)===LT_FIN_TYPE) row=ae;
+  });
+  if(!row){
+    var n0=parseInt((el.querySelector('.lt-fin-n')||{}).value)||1;
+    if(!ltFinCalc(el,n0).fits) return null; // nothing fits yet (no length / too short): the row comes once it does
+    var had=el.querySelectorAll('.lt-acc-e').length;
+    addLTAcc(el);
+    var aes=el.querySelectorAll('.lt-acc-e'); row=aes[aes.length-1];
+    if(!row||aes.length===had) return null; // the no-overlap check dropped it
+    var t=row.querySelector('.lt-acc-type'); t.value='frameout'; updLTAccType(t);
+    var ft=row.querySelector('.lt-acc-fo-type'); if(ft){ ft.value=LT_FIN_TYPE; }
+    var lc=row.querySelector('.lt-acc-loc'); if(lc) lc.value='outer';
+    var ps=row.querySelector('.lt-acc-pos'); if(ps){ ps.value='auto'; updLTAccPos(ps); }
+  }
+  row.setAttribute('data-fin','1');
+  ltFinLock(row,true);
+  return row;
+}
+// Lock / unlock the managed row's boxes (type, opening type, size, wall, position, qty; the remove button) + its badge.
+function ltFinLock(row,on){
+  ['.lt-acc-type','.lt-acc-fo-type','.lt-acc-fo-w','.lt-acc-fo-h','.lt-acc-loc','.lt-acc-pos','.lt-acc-qty'].forEach(function(c){ var e=row.querySelector(c); if(e){ e.disabled=!!on; e.style.opacity=on?'.75':''; } });
+  var rm=row.querySelector(':scope > .rm'); if(rm) rm.style.display=on?'none':'';
+  var bd=row.querySelector('.lt-fin-badge');
+  if(on&&!bd){ bd=document.createElement('div'); bd.className='lt-fin-badge'; bd.style.cssText='margin:0 0 6px;padding:4px 8px;background:rgba(31,206,196,.10);border:1px solid rgba(31,206,196,.35);border-radius:4px;font-size:10px;line-height:1.35;color:var(--t)'; bd.textContent='Set by Finished – Framed Openings: the size, count and spots follow the lean-to. Pick another Sides & Ends mode to edit this row by hand.'; row.insertBefore(bd,row.firstChild); }
+  if(!on&&bd) bd.remove();
+}
+// The mode is switched off: the row stays as a plain, editable row (nothing is removed, nothing changes price by itself).
+function ltFinRelease(el){
+  var row=ltFinRow(el); if(!row) return;
+  row.removeAttribute('data-fin'); ltFinLock(row,false);
+}
+// Every pass: the managed row follows the lean-to length, the low leg and the count; the walls stay gable / gable / closed.
+function ltFinSync(el){
+  if(!ltFinOn(el)) return;
+  var wm=el.querySelector('.lt-wm'); if(wm&&wm.value!=='custom') wm.value='custom';
+  var f=el.querySelector('.lt-wall-front'), b=el.querySelector('.lt-wall-back'), sd=el.querySelector('.lt-wall-side');
+  if(f&&f.value!=='gable') f.value='gable'; if(b&&b.value!=='gable') b.value='gable'; if(sd&&sd.value!=='closed') sd.value='closed';
+  var sel=el.querySelector('.lt-fin-n'); if(!sel) return;
+  var n=parseInt(sel.value)||1;
+  ltFinNOptions(el,n);
+  var c=ltFinCalc(el,n), row=ltFinAdopt(el);
+  var calc=el.querySelector('.lt-fin-calc'), msg=el.querySelector('.lt-fin-msg');
+  if(!row){
+    if(calc) calc.innerHTML='<div style="font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--t);margin-bottom:2px">Automatically calculated</div><div style="color:var(--sb)">No framed openings yet.</div>';
+    if(msg){ msg.style.display=c.fits?'none':''; msg.textContent=c.fits?'':('⚠ '+c.issue); }
+    return;
+  }
+  var wEl=row.querySelector('.lt-acc-fo-w'), hEl=row.querySelector('.lt-acc-fo-h'), qEl=row.querySelector('.lt-acc-qty');
+  var t=row.querySelector('.lt-acc-type'); if(t&&t.value!=='frameout'){ t.value='frameout'; updLTAccType(t); }
+  var ft=row.querySelector('.lt-acc-fo-type'); if(ft&&ft.value!==LT_FIN_TYPE) ft.value=LT_FIN_TYPE;
+  var lc=row.querySelector('.lt-acc-loc'); if(lc&&lc.value!=='outer'){ lc.value='outer'; }
+  var ps=row.querySelector('.lt-acc-pos'); if(ps&&ps.value!=='auto'){ ps.value='auto'; updLTAccPos(ps); }
+  // a count the wall cannot take keeps the last valid size on the row (never a 0 / negative opening) and says so
+  if(c.fits){ if(wEl) wEl.value=String(c.w); if(hEl) hEl.value=String(c.h); }
+  var sfSel=row.querySelector('.lt-acc-sf');
+  if(qEl){ var have=qEl.options.length; if(have<n){ var html=''; for(var i=1;i<=n;i++) html+='<option value="'+i+'">'+i+'</option>'; qEl.innerHTML=html; } if(qEl.value!==String(n)){ qEl.value=String(n); rebuildLTAccOffsets(row); } }
+  if(sfSel&&(parseInt(sfSel.value)||0)>n) sfSel.value=String(n);
+  ltFinLock(row,true);
+  if(calc) calc.innerHTML='<div style="font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--t);margin-bottom:2px">Automatically calculated</div>'+
+    '<div style="font-weight:700;font-size:13px">'+n+' \u00d7 '+_dimFtIn(c.fits?c.w:parseFloat(wEl&&wEl.value)||0)+' \u00d7 '+_dimFtIn(c.fits?c.h:parseFloat(hEl&&hEl.value)||0)+' framed opening'+(n>1?'s':'')+'</div>'+
+    '<div style="color:var(--sb)">'+LT_FIN_GAP+'\u2032 before, between and after \u00b7 '+LT_FIN_HDR+'\u2032 header \u00b7 equal widths \u00b7 front + back Gable Only \u00b7 outer side wall sheeted</div>';
+  if(msg){ msg.style.display=c.fits?'none':''; msg.textContent=c.fits?'':('\u26A0 '+c.issue+' The row keeps its last size until this fits.'); }
+}
+// re-entry guard: the row helpers (addLTAcc, updLTAccType, updLTAccPos...) call rc() themselves, which lands back here
+function ltFinSyncAll(){ if(window._ltFinBusy) return; window._ltFinBusy=true; try{ document.querySelectorAll('.lte').forEach(function(el){ ltFinSync(el); }); } finally { window._ltFinBusy=false; } }
 // Sync the Sides & Ends UI (button highlight, custom-wall rows, accessories
 // section) to the entry's stored .lt-wm value. Used on quote RESTORE: setting
 // the hidden field alone left the buttons showing "Open" and hid the restored
@@ -8753,25 +8867,34 @@ function getLTWalls(el){
 // (pricing + 3D were correct — they read the hidden field).
 function applyLTWM(entry){
   var val=(entry.querySelector('.lt-wm')||{}).value||'open';
-  var order={open:0,enclosed:1,custom:2};
+  var fin=ltFinOn(entry); // 12-16a: Finished - Framed Openings = custom walls underneath, its own button lit
+  var order={open:0,enclosed:1,custom:2,finished:3};
   var btns=entry.querySelectorAll('.lt-wm-btn');
   btns.forEach(function(b){ b.style.background='#0d1820'; b.style.color='#7a9bb5'; b.style.borderColor='#2d4a6a'; });
-  var pick=btns[order[val]!==undefined?order[val]:0];
+  var pick=btns[fin?3:(order[val]!==undefined?order[val]:0)];
   if(pick){ pick.style.background='#1C3557'; pick.style.color='#e8f0f8'; pick.style.borderColor='#1fcec4'; }
   var cr=entry.querySelector('.lt-custom-rows');
-  if(cr) cr.style.display=(val==='custom')?'block':'none';
+  if(cr) cr.style.display=(val==='custom'&&!fin)?'block':'none';
+  var fr=entry.querySelector('.lt-fin-rows');
+  if(fr) fr.style.display=fin?'block':'none';
   var accSec=entry.querySelector('.lt-acc-section');
   if(accSec) accSec.style.display=(val==='open'&&!ltStorOn(entry))?'none':'block'; // storage room: its partition doors live here
 }
 function ltWMClick(span,val){
   var entry=span.closest('.lte');
+  // 12-16a: Finished - Framed Openings = 'custom' underneath (gable / gable / closed) + one managed framed-opening row
+  var fin=(val==='finished'); if(fin) val='custom';
+  var finEl=entry.querySelector('.lt-fin'); if(finEl){ var wasFin=(finEl.value==='1'); finEl.value=fin?'1':'0'; if(wasFin&&!fin) ltFinRelease(entry); }
+  if(fin){ var _b=window._ltFinBusy; window._ltFinBusy=true; try{ ltFinStart(entry); } finally { window._ltFinBusy=_b; } }
   entry.querySelectorAll('.lt-wm-btn').forEach(function(b){
     b.style.background='#0d1820'; b.style.color='#7a9bb5'; b.style.borderColor='#2d4a6a';
   });
   span.style.background='#1C3557'; span.style.color='#e8f0f8'; span.style.borderColor='#1fcec4';
   var wmEl=entry.querySelector('.lt-wm'); if(wmEl) wmEl.value=val;
   var cr=entry.querySelector('.lt-custom-rows');
-  if(cr) cr.style.display=(val==='custom')?'block':'none';
+  if(cr) cr.style.display=(val==='custom'&&!fin)?'block':'none';
+  var fr=entry.querySelector('.lt-fin-rows');
+  if(fr) fr.style.display=fin?'block':'none';
   // Show accessories section when enclosed or custom
   var accSec=entry.querySelector('.lt-acc-section');
   if(accSec) accSec.style.display=(val==='open'&&!ltStorOn(entry))?'none':'block'; // storage room: its partition doors live here
@@ -8956,8 +9079,17 @@ function aLT(){
     '<span class="lt-wm-btn" style="cursor:pointer;padding:4px 9px;border-radius:4px;font-size:11px;font-weight:600;background:#1C3557;color:#e8f0f8;border:1px solid #1fcec4" onclick="ltWMClick(this,\'open\')">Open</span>'+
     '<span class="lt-wm-btn" style="cursor:pointer;padding:4px 9px;border-radius:4px;font-size:11px;font-weight:600;background:#0d1820;color:#7a9bb5;border:1px solid #2d4a6a" onclick="ltWMClick(this,\'enclosed\')">Fully Enclosed</span>'+
     '<span class="lt-wm-btn" style="cursor:pointer;padding:4px 9px;border-radius:4px;font-size:11px;font-weight:600;background:#0d1820;color:#7a9bb5;border:1px solid #2d4a6a" onclick="ltWMClick(this,\'custom\')">Custom</span>'+
+    '<span class="lt-wm-btn lt-fin-btn" style="cursor:pointer;padding:4px 9px;border-radius:4px;font-size:11px;font-weight:600;background:#0d1820;color:#7a9bb5;border:1px solid #2d4a6a" title="Front + back Gable Only, outer side wall sheeted, equal framed openings along the outer side wall (2\' before, between and after, 2\' header)" onclick="ltWMClick(this,\'finished\')">Finished \u2013 Framed Openings</span>'+
     '</div>'+
     '<input type="hidden" class="lt-wm" value="open">'+
+    '<input type="hidden" class="lt-fin" value="0">'+
+    '</div>'+
+    // 12-16a: Finished - Framed Openings (the pick above): how many equal openings along the outer side wall; the rest is worked out
+    '<div class="lt-fin-rows" style="display:none">'+
+    '<div class="row"><label>Framed openings</label>'+
+    '<select class="lt-fin-n" onchange="rc()"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></div>'+
+    '<div class="lt-fin-calc" style="margin:2px 0 4px;padding:6px 9px;background:rgba(31,206,196,.08);border:1px solid rgba(31,206,196,.35);border-radius:5px;font-size:11px;line-height:1.4;color:var(--tx)"></div>'+
+    '<div class="lt-fin-msg" style="display:none;margin:2px 0 4px;padding:5px 8px;background:#fee2e2;color:#991b1b;border-left:3px solid #dc2626;border-radius:0 4px 4px 0;font-size:10px;line-height:1.35"></div>'+
     '</div>'+
     '<div class="lt-custom-rows" style="display:none;margin-top:2px">'+
     '<div class="row"><label>Front Gable</label>'+
@@ -12175,6 +12307,8 @@ function collectQuoteData(){
     ['lts','ltw','ltl2','ltoff','lth','ltc','ltp','lt-type','lt-tall-h','lt-wm','lt-wall-front','lt-wall-back','lt-wall-side'].forEach(function(cls){
       var f=el.querySelector('.'+cls); if(f) d[cls]=f.value;
     });
+    // 12-16a: Finished - Framed Openings - saved only while it is on (every other save is unchanged)
+    if(ltFinOn(el)){ d['lt-fin']='1'; d['lt-fin-n']=(el.querySelector('.lt-fin-n')||{}).value||'1'; }
     // 12-03a: Starts At typed from the back / your right corner - saved only then ('ltoff' above stays the from-front number)
     var _lrS=el.querySelector('.ltoff-ref');
     if(_lrS&&_lrS.value==='back'){ d['ltoff-ref']='back'; d['ltoff-in']=(el.querySelector('.ltoff-in')||{}).value||''; }
@@ -13016,6 +13150,7 @@ function _restoreQuoteDataImpl(data, opts){
   // Wrap-around corners (absent in older saves → none). Set first: a corner prices once both of its lean-tos are back.
   if(G('lt-wraps')) G('lt-wraps').value=(typeof data.ltWraps==='string')?data.ltWraps:'';
   window._ltWrapMsg=''; window._ltWrapShow=false;
+  window._ltFinBusy=true; // 12-16a: no Finished sync while the lean-tos are rebuilt (each one adopts its row at the end)
   (data.leantos||[]).forEach(function(d){
     aLT();
     var entries=document.querySelectorAll('.lte.entry');
@@ -13023,6 +13158,10 @@ function _restoreQuoteDataImpl(data, opts){
     ['lts','ltw','ltl2','ltoff','lth','ltc','ltp','lt-type','lt-tall-h','lt-wm','lt-wall-front','lt-wall-back','lt-wall-side'].forEach(function(cls){
       var fld=el.querySelector('.'+cls); if(fld&&d[cls]!==undefined) fld.value=d[cls];
     });
+    // 12-16a: Finished - Framed Openings (absent in older saves -> off; the plain custom lean-to + its rows restore as before)
+    var _lfF=el.querySelector('.lt-fin'), _lfN=el.querySelector('.lt-fin-n');
+    if(_lfF) _lfF.value=(d['lt-fin']==='1')?'1':'0';
+    if(_lfN&&d['lt-fin-n']!==undefined){ ltFinNOptions(el,parseInt(d['lt-fin-n'])||1); _lfN.value=String(parseInt(d['lt-fin-n'])||1); }
     // 12-03a: the typed Starts At + its pick. No pick saved (every older save) = "from the front": the box shows the saved
     // number as is. A "from the back" save keeps its typed number; rc() re-derives .ltoff from it.
     var _lrB=(d['ltoff-ref']==='back' && d['ltoff-in']!==undefined), _lrI=el.querySelector('.ltoff-in'), _lrR=el.querySelector('.ltoff-ref');
@@ -13067,7 +13206,9 @@ function _restoreQuoteDataImpl(data, opts){
       var offInputs=ae.querySelectorAll('.lt-acc-off');
       (a.offs||[]).forEach(function(v,i){ if(offInputs[i]) offInputs[i].value=v; });
     });
+    if(ltFinOn(el)) ltFinAdopt(el); // 12-16a: mark the managed framed-opening row (or make it if the save lost it)
   });
+  window._ltFinBusy=false; // 12-16a
 
   // Step 9: Clear and restore additional components
   var acl=G('acl'); if(acl) acl.innerHTML='';
@@ -19178,6 +19319,7 @@ rc = function(){
   // One no-overlap model per pass (ovlModel / _ovlPassModel), read fresh at its start.
   _ovlPassDepth++; _ovlPassModel=null;
   try {
+  if(typeof ltFinSyncAll==='function') ltFinSyncAll(); // 12-16a: Finished - Framed Openings rows follow the lean-to length / low leg / count - BEFORE the truss check sets their side frames
   runTrussChecks();
   // Lean-to storage partition fit (sizes offered / qty / flags). It never
   // changes a value, so the price pass below is unaffected; no-op without
@@ -19810,7 +19952,7 @@ try { if(typeof rebuildColorDropdowns==='function') rebuildColorDropdowns(); } c
     var lta=data.leantos||[], ltb=now.leantos||[];
     if(lta.length!==ltb.length) issues.push('Lean-tos: saved '+lta.length+', now '+ltb.length);
     else lta.forEach(function(x,i){ var y=ltb[i]||{};
-      ['lts','ltw','ltl2','ltoff','ltoff-ref','ltoff-in','ltc','ltp','lt-type','lt-tall-h','lt-wm','lt-wall-front','lt-wall-back','lt-wall-side','lt-stor','lt-stor-len'].forEach(function(k){ if(k in x && k in y && !same(x[k],y[k]) && !hexOK(x[k],y[k])) issues.push('Lean-to '+(i+1)+' '+k+': saved "'+x[k]+'", now "'+y[k]+'"'); });
+      ['lts','ltw','ltl2','ltoff','ltoff-ref','ltoff-in','ltc','ltp','lt-type','lt-tall-h','lt-wm','lt-wall-front','lt-wall-back','lt-wall-side','lt-stor','lt-stor-len','lt-fin','lt-fin-n'].forEach(function(k){ if(k in x && k in y && !same(x[k],y[k]) && !hexOK(x[k],y[k])) issues.push('Lean-to '+(i+1)+' '+k+': saved "'+x[k]+'", now "'+y[k]+'"'); });
       var aa=x.accs||[], ab=y.accs||[];
       if(aa.length!==ab.length){ issues.push('Lean-to '+(i+1)+' accessories: saved '+aa.length+', now '+ab.length); return; }
       aa.forEach(function(a,j){ var b=ab[j]||{};
@@ -20652,6 +20794,9 @@ body.s5-new .s5-card .lt-conn-note[data-s5=ok]{background:rgba(52,211,153,.07)!i
 /* lean-to internals */
 body.s5-new .s5-card .lt-wm-btn{padding:8px 13px!important;font-size:13px!important;border-radius:6px!important}
 body.s5-new .s5-card .lt-custom-rows:not([style*="none"]){display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+body.s5-new .s5-card .lt-fin-rows:not([style*="none"]){display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:10px;align-items:start} /* 12-16a */
+body.s5-new .s5-card .lt-fin-rows .lt-fin-msg{grid-column:1/-1}
+body.s5-new .s5-card .lt-wm-btn.lt-fin-btn{white-space:nowrap}
 body.s5-new .s5-card .lt-stor-block{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0!important}
 body.s5-new .s5-card .lt-stor-block>:not(.row){grid-column:1/-1}
 body.s5-new .s5-card .lt-acc-section{border-top-color:var(--bv)!important;padding-top:12px!important}
@@ -20875,7 +21020,7 @@ function describe(el,k){
     if(!ll) d.warn.push('enter a length to price it');
     if(free){ d.wall=null; d.locText='Free-standing'; d.kind='Lean-to · free-standing'; var th=(q('.lt-tall-h')||{}).value; if(th) d.sub.push('tall side '+th+'′'); }
     else { d.wall=wallOf((q('.lts')||{}).value); var lh=(q('.lth')||{}).value; if(lh) d.sub.push(lh+'′ low leg'); }
-    var wm=(q('.lt-wm')||{}).value||'open'; d.sub.push(wm==='enclosed'?'fully enclosed':wm==='custom'?'custom walls':'open');
+    var wm=(q('.lt-wm')||{}).value||'open'; d.sub.push(ltFinOn(el)?'finished – framed openings':wm==='enclosed'?'fully enclosed':wm==='custom'?'custom walls':'open');
     var st=(q('.lt-stor')||{}).value;
     if(!free&&(st==='front'||st==='back')){ var sl=(q('.lt-stor-len')||{}).value; d.sub.push('storage at '+st+(sl?' '+sl+'′':'')); }
     var accs=el.querySelectorAll('.lt-acc-e').length; if(accs) d.sub.push(accs+' opening'+(accs>1?'s':''));
@@ -21489,6 +21634,7 @@ function tidyLT(el){
   setOrder(hW,4);
   setOrder(rowOf(el,'.lt-wm'),5);
   setOrder(el.querySelector(':scope > .lt-custom-rows'),6);
+  setOrder(el.querySelector(':scope > .lt-fin-rows'),6); // 12-16a
   var sb=el.querySelector(':scope > .lt-stor-block');
   setOrder(hT,7); setOrder(sb,8);
   hT.hidden=!sb||sb.style.display==='none';

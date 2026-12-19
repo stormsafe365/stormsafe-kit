@@ -5852,6 +5852,10 @@ function _ltLegTxt(el){
 // Itemized lean-to rows on the quote PDF / contract (owner 11/5/26: show the size, the leg height and the connection fee
 // as their own lines, like Sensei). Leg-height row label = the legs text without its separator ("8' Low Leg").
 function _ltLegLbl(el){ return _ltLegTxt(el).replace(/ \| $/,'') || 'Leg Height'; }
+// 12-19a (owner 12/19/26): the lean-to description line names its gauge - " | 12 GA" exactly when that lean-to's 12-gauge framing
+// is charged: the same test as the "Lean-To: 12-Gauge Framing" row printed under it (a CCI attached lean-to on a 12-gauge main,
+// cci12GALeanOf > 0). Free-standing lean-tos, 14-gauge mains and CA (no lean-to 12 gauge priced) get no tag. Text only, never a price.
+function _lt12GaTag(T, el, free){ return (T && +T.ga12Lean>0 && !free && cci12GALeanOf(el)>0) ? ' | 12 GA' : ''; }
 // Walls row label: "Fully Enclosed", or each wall that is not open with its option text ("Side: Closed, Back: 1/2 Closed").
 function _ltWallsTxt(el){
   var w=getLTWalls(el);
@@ -13827,7 +13831,7 @@ async function printQuote(){
     if(lw&&ll){
       // Printed line = EXACTLY what the pricing engine charges for this lean-to
       var _luJ=ltUnit(el), lp=_luJ.total, _ljTxt=_luJ.jTrim?(' (incl. J trim '+fCD(_luJ.jTrim)+')'):'';
-    var ltStEl3=el.querySelector(".ltst"),ltIsCont3=ltStEl3&&ltStEl3.value==="cont"; var ltPitch3=el.querySelector(".ltp")?el.querySelector(".ltp").value:"2:12"; rows+=row((ltIsFree?"Free-Standing Single Slope":"Lean-To")+" ("+lw+"' \xD7 "+ll+"'"+_ltWrapTxt(el)+") — "+ls+" | "+_ltLegTxt(el)+ltPitch3+" Pitch",null,null,_luJ.bp); /* itemized (owner 11/5/26): size, leg height, walls - they add up to lp */ if(_luJ.heightAdj) rows+=row('  Lean-To: Leg Height ('+_ltLegLbl(el)+')',null,null,_luJ.heightAdj); var _lg12=(+T.ga12Lean>0&&!ltIsFree)?cci12GALeanOf(el):0; if(_lg12) rows+=row('  Lean-To: 12-Gauge Framing'+(cciLeanGa4(el)?" w/ 4' Centers":''),null,null,_lg12); if(_luJ.encAdj) rows+=row('  Lean-To: Walls ('+_ltWallsTxt(el)+')'+_ljTxt,null,null,_luJ.encAdj);
+    var ltStEl3=el.querySelector(".ltst"),ltIsCont3=ltStEl3&&ltStEl3.value==="cont"; var ltPitch3=el.querySelector(".ltp")?el.querySelector(".ltp").value:"2:12"; rows+=row((ltIsFree?"Free-Standing Single Slope":"Lean-To")+" ("+lw+"' \xD7 "+ll+"'"+_ltWrapTxt(el)+") — "+ls+" | "+_ltLegTxt(el)+ltPitch3+" Pitch"+_lt12GaTag(T,el,ltIsFree),null,null,_luJ.bp); /* itemized (owner 11/5/26): size, leg height, walls - they add up to lp */ if(_luJ.heightAdj) rows+=row('  Lean-To: Leg Height ('+_ltLegLbl(el)+')',null,null,_luJ.heightAdj); var _lg12=(+T.ga12Lean>0&&!ltIsFree)?cci12GALeanOf(el):0; if(_lg12) rows+=row('  Lean-To: 12-Gauge Framing'+(cciLeanGa4(el)?" w/ 4' Centers":''),null,null,_lg12); if(_luJ.encAdj) rows+=row('  Lean-To: Walls ('+_ltWallsTxt(el)+')'+_ljTxt,null,null,_luJ.encAdj);
       // Storage room: EXACTLY what gLT adds for it (partition + walls closing it)
       var _lsQ=ltStorage(el); if(_lsQ.valid&&_lsQ.total) rows+=row('  '+ltStorageLabel(_lsQ),null,null,_lsQ.total);
       // Lean-to accessories
@@ -15704,7 +15708,7 @@ async function printContract(){
     if(lw&&ll){
       // Printed line = EXACTLY what the pricing engine charges for this lean-to
       var _luJ=ltUnit(el), lp=_luJ.total, _ljTxt=_luJ.jTrim?(' (incl. J trim '+fCD(_luJ.jTrim)+')'):'';
-    var ltStEl3=el.querySelector(".ltst"),ltIsCont3=ltStEl3&&ltStEl3.value==="cont"; var ltPitch3=el.querySelector(".ltp")?el.querySelector(".ltp").value:"2:12"; var _wHl=window._rvHlCur; if(!_wHl&&_rvMode&&(el.dataset.rvWrap||'')!==String(ltWrapOf(el).len||'')) window._rvHlCur=true; row((ltIsFree?"Free-Standing Single Slope":"Lean-To")+" ("+lw+"' \xD7 "+ll+"'"+_ltWrapTxt(el)+") — "+ls+" | "+_ltLegTxt(el)+ltPitch3+" Pitch",null,null,_luJ.bp); /* itemized (owner 11/5/26): size, leg height, walls - they add up to lp */
+    var ltStEl3=el.querySelector(".ltst"),ltIsCont3=ltStEl3&&ltStEl3.value==="cont"; var ltPitch3=el.querySelector(".ltp")?el.querySelector(".ltp").value:"2:12"; var _wHl=window._rvHlCur; if(!_wHl&&_rvMode&&(el.dataset.rvWrap||'')!==String(ltWrapOf(el).len||'')) window._rvHlCur=true; row((ltIsFree?"Free-Standing Single Slope":"Lean-To")+" ("+lw+"' \xD7 "+ll+"'"+_ltWrapTxt(el)+") — "+ls+" | "+_ltLegTxt(el)+ltPitch3+" Pitch"+_lt12GaTag(T,el,ltIsFree),null,null,_luJ.bp); /* itemized (owner 11/5/26): size, leg height, walls - they add up to lp */
       window._rvHlCur=_wHl; // a wrap added / changed since the order highlights the lean-to row only
       if(_luJ.heightAdj) row('  Lean-To: Leg Height ('+_ltLegLbl(el)+')',null,null,_luJ.heightAdj);
       var _lg12=(+T.ga12Lean>0&&!ltIsFree)?cci12GALeanOf(el):0; if(_lg12) row('  Lean-To: 12-Gauge Framing'+(cciLeanGa4(el)?" w/ 4' Centers":''),null,null,_lg12); // owner 11/9/26
@@ -18911,7 +18915,7 @@ function textQuote(){
     if(!lw||!ll) return;
     var ltT=el.querySelector('.lt-type'),ltFree=(ltT&&ltT.value==='freestanding');
     var ltSide=ltFree?'':((el.querySelector('.lts')||{}).value||'');
-    ltLines.push((ltFree?'Free-Standing Lean-To ':'Lean-To ')+lw+'\' \u00D7 '+ll+'\''+(ltSide?' ('+ltSide+')':'')+_ltWrapTxt(el).replace(/^, /,' \u2014 '));
+    ltLines.push((ltFree?'Free-Standing Lean-To ':'Lean-To ')+lw+'\' \u00D7 '+ll+'\''+(ltSide?' ('+ltSide+')':'')+_ltWrapTxt(el).replace(/^, /,' \u2014 ')+_lt12GaTag(T,el,ltFree));
   });
   ltWrapFeeRows().forEach(function(f){ ltLines.push('Wrap-Around Corner \u2014 '+LT_WRAP_NAME[f.k]); });
   // Overhang, side panels and ground anchors: one short wording line each when

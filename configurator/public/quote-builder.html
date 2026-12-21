@@ -8043,7 +8043,7 @@ function ltSenseiDiffers(entry){
 }
 function updateLTSenseiNote(entry){
   var note=entry.querySelector('.lt-sensei-note'); if(!note) return;
-  var why=ltSenseiDiffers(entry);
+  var why=''; // 12-21a (owner 12/21/26): "we dont have sensei anymore - remove this notification" - never shown (was ltSenseiDiffers(entry))
   if(!why){ note.style.display='none'; note.innerHTML=''; return; }
   note.style.display='block';
   note.innerHTML='<b>⚠ Sensei prices this lean-to size differently — verify with CCI</b> ('+why+'). (Rep note — not printed.)';

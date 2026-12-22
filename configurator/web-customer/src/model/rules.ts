@@ -98,15 +98,16 @@ export const isEave = (wall: WebWall) => wall === 'left' || wall === 'right';
 /** Length of a main wall (ft): sides run the building length, ends + divider the width. */
 export const wallLength = (d: Pick<WebDesign, 'width' | 'length'>, wall: WebWall) => (isEave(wall) ? d.length : d.width);
 
-/** Walls a door / window can go on right now (fully sheeted walls). */
+/**
+ * Walls a door / window can go on. Every wall takes openings — the quote
+ * program frames openings into open and partial walls too (frame-outs), so the
+ * page must show a quoted building exactly, not only its fully sheeted walls
+ * (owner 12/22/26: a link must always show the building as quoted). A combo's
+ * front stays off-limits: that end is the open carport entrance.
+ */
 export function openingWalls(d: Pick<WebDesign, 'type' | 'walls'>): WebWall[] {
   if (d.type === 'combo') return ['back', 'left', 'right', 'partition'];
-  const out: WebWall[] = [];
-  if (d.walls.front === 'closed') out.push('front');
-  if (d.walls.back === 'closed') out.push('back');
-  if (d.walls.left === 'closed') out.push('left');
-  if (d.walls.right === 'closed') out.push('right');
-  return out;
+  return ['front', 'back', 'left', 'right'];
 }
 
 export const wallTakesOpenings = (d: Pick<WebDesign, 'type' | 'walls'>, wall: WebWall) => openingWalls(d).includes(wall);

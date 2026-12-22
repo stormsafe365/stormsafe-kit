@@ -18,7 +18,7 @@ describe('designToConfig — customer design → the shared 3D config', () => {
     const c = designToConfig(d, ctx);
     expect(c.wallOverrides).toMatchObject({ rightOpen: true, leftOpen: false, leftBandFt: 6, rightBandFt: undefined });
     const walk = c.openings.find((o) => o.type === 'walkDoor');
-    expect(walk).toBeUndefined(); // the walk door sat on the (now open) left side
+    expect(walk?.side).toBe('right'); // the walk door frames into the (now open) left side — still drawn (customer left = 3D right)
     const d2 = base();
     expect(designToConfig(d2, ctx).openings.find((o) => o.type === 'walkDoor')?.side).toBe('right');
   });

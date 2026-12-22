@@ -12,11 +12,6 @@ export function WallsPanel() {
   const update = useWebStore((s) => s.update);
   const setEnd = (k: 'front' | 'back') => (v: EndWall) => update((x) => void (x.walls[k] = v));
   const setSide = (k: 'left' | 'right') => (v: SideWall) => update((x) => void (x.walls[k] = v));
-  const hidden = d.openings.filter((o) => {
-    if (d.type === 'combo') return false;
-    const st = o.wall === 'front' || o.wall === 'back' ? d.walls[o.wall] : o.wall === 'partition' ? 'closed' : d.walls[o.wall];
-    return st !== 'closed';
-  }).length;
 
   return (
     <div className="panel-body">
@@ -44,13 +39,7 @@ export function WallsPanel() {
           <Select label="Right side" value={d.walls.right} options={sideOpts(d.height)} onChange={setSide('right')} />
         </>
       )}
-      <p className="field-hint">Doors and windows go on closed walls. Panels “from the top” hang down from the roof line.</p>
-      {hidden > 0 && (
-        <Note tone="warn">
-          {hidden === 1 ? 'One door or window is' : `${hidden} doors or windows are`} on a wall that isn’t closed, so the model doesn’t show{' '}
-          {hidden === 1 ? 'it' : 'them'}. Close the wall or move {hidden === 1 ? 'it' : 'them'} in Doors &amp; Windows.
-        </Note>
-      )}
+      <p className="field-hint">Doors, windows and framed openings can go on any wall, open or closed. Panels “from the top” hang down from the roof line.</p>
     </div>
   );
 }

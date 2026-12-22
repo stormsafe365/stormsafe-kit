@@ -109,10 +109,10 @@ describe('buildSpec — the plain-text design spec', () => {
     expect(buildSpec(normalizeDesign(SAMPLE_DESIGN, false), { zip: null, county: null, impact: false })).toContain('Location: Not given');
   });
 
-  it('flags a part on a wall that is not closed', () => {
+  it('shows a part on an open wall without a not-shown note (openings frame into open walls)', () => {
     const d = normalizeDesign(SAMPLE_DESIGN, false);
     d.walls.left = 'open';
-    expect(buildSpec(d, ctx)).toContain('(this wall is not closed: not shown on the model)');
+    expect(buildSpec(d, ctx)).not.toContain('not shown on the model');
   });
 
   it('never shows prices, manufacturers or wind numbers', () => {

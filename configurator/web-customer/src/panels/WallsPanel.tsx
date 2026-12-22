@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Walls as a picture you tap (owner 10/17/26: "make this easy ... no ton of scrolling"): the building
  * seen from above with its four walls as buttons, each saying how it is now. Tap a wall, then tap how
  * it should be. The camera turns to that wall so the change shows on the model.
@@ -7,7 +7,6 @@ import { useState } from 'react';
 import { useWebStore } from '../store';
 import { END_WALL_LABEL, SIDE_WALL_LABEL, type EndWall, type SideWall } from '../model/design';
 import { END_WALLS, SIDE_WALLS } from '../model/normalize';
-import { Note } from './ui';
 import { cameraApi } from '../cameraFit';
 
 type W = 'front' | 'back' | 'left' | 'right';
@@ -18,12 +17,12 @@ const SHORT: Record<string, string> = {
   open: 'Open',
   gableOnly: 'Gable only',
   halfClosed: 'Half closed',
-  '1panel': '3′ from top',
-  '2panel': '6′ from top',
-  '3panel': '9′ from top',
-  q1: '¼ closed',
-  q2: '½ closed',
-  q3: '¾ closed',
+  '1panel': '3â€² from top',
+  '2panel': '6â€² from top',
+  '3panel': '9â€² from top',
+  q1: 'Â¼ closed',
+  q2: 'Â½ closed',
+  q3: 'Â¾ closed',
 };
 
 export function WallsPanel() {
@@ -49,11 +48,6 @@ export function WallsPanel() {
     });
     look(sel);
   };
-  const hidden = d.openings.filter((o) => {
-    if (combo) return false;
-    const st = o.wall === 'partition' ? 'closed' : d.walls[o.wall];
-    return st !== 'closed';
-  }).length;
 
   const WallBtn = ({ k }: { k: W }) => (
     <button
@@ -97,12 +91,7 @@ export function WallsPanel() {
         <p className="field-hint">{options.find((o) => o.value === d.walls[sel])?.label}</p>
       ) : null}
       {combo ? <p className="field-hint more-hint">The room in back is closed on every side, with a wall between it and the carport.</p> : null}
-      {hidden > 0 && (
-        <Note tone="warn">
-          {hidden === 1 ? 'One door or window is' : `${hidden} doors or windows are`} on a wall that isn’t closed, so the model doesn’t show{' '}
-          {hidden === 1 ? 'it' : 'them'}. Close the wall or move {hidden === 1 ? 'it' : 'them'} in Doors &amp; windows.
-        </Note>
-      )}
+      <p className="field-hint">Doors, windows and framed openings can go on any wall, open or closed.</p>
     </div>
   );
 }

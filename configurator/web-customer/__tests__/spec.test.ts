@@ -74,7 +74,7 @@ describe('buildSpec — the plain-text design spec', () => {
     ];
     const s = buildSpec(normalizeDesign(d, false), ctx);
     expect(s).toContain("Back end, 4' from the right eave corner to its near edge");
-    expect(s).toContain("Framed opening (door) 4' W × 7' H, customer-supplied unit — Right side, 10' from the front gable to its near edge");
+    expect(s).toContain("Framed opening (walk-in door) 4' W × 7' H, customer-supplied unit — Right side, 10' from the front gable to its near edge");
   });
 
   it('lists lean-tos with Starts At, walls, wrap-around corners and their parts', () => {

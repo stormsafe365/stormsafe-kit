@@ -58,6 +58,9 @@ import {
   widthOptions,
   CORNER_CLEAR,
   settleSill,
+  FRAME_MAX_W,
+  frameFor,
+  frameTop,
 } from './rules';
 import { q8 } from './positions';
 
@@ -100,6 +103,8 @@ function normalizeParts<T extends WebOpening | WebLeanToOpening>(
   maxH: number,
   rollFits: (w: number, h: number) => boolean,
   windowSillFixed = false,
+  /** A main-building part: the wall it is on (its framed openings follow the quote program's frame-out rules, 12/23/26). */
+  mainWall?: WebWall,
 ): T {
   const out = { ...o };
   delete out.style;
@@ -144,6 +149,17 @@ function normalizeParts<T extends WebOpening | WebLeanToOpening>(
     out.h = t.hIn / 12;
     // its height off the floor (owner 12/14/26): the customer's own, or the quote's; the standard where none is kept
     out.sill = windowSillFixed ? WINDOW_SILL_FT : settleSill(o.sill, maxH, out.h);
+  } else if (mainWall) {
+    // a main-building framed opening (owner 12/23/26): its type (an older link's door-type one by its size), up to 20′
+    // wide, its top where the quote program's + Add Frame Out allows it (rules.frameTop)
+    out.kind = 'frame';
+    const f = frameFor(o);
+    out.frame = f;
+    const top = frameTop({ height: maxH }, mainWall, f);
+    out.w = q8(clamp(num(o.w, 4), 1, Math.max(1, Math.min(maxW, FRAME_MAX_W))));
+    const h0 = q8(clamp(num(o.h, 7), 1, Math.max(1, top)));
+    out.sill = f === 'window' ? settleSill(o.sill, maxH, h0) : 0;
+    out.h = q8(clamp(h0, 1, Math.max(1, top - out.sill)));
   } else {
     out.kind = 'frame';
     out.frame = o.frame === 'window' ? 'window' : 'door';
@@ -240,6 +256,8 @@ export function normalizeDesign(input: WebDesign, impact: boolean): WebDesign {
       face - 2,
       H,
       (rw, rh) => rollupFits(out, wall, rw, rh, Math.max(1, onWall)),
+      false,
+      wall,
     );
     part.pos = q8(clamp(num(raw.pos, CORNER_CLEAR), 0, Math.max(0, face - part.w)));
     mains.push(part);

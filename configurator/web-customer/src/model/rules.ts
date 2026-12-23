@@ -28,7 +28,7 @@ import {
   WINDOW_SILL_FT,
   WALK_DOOR_H_FT,
 } from './catalog';
-import type { LeanToSide, WebContext, WebDesign, WebLeanTo, WebWall, LeanToWall, WebBuildingType } from './design';
+import type { FrameFor, LeanToSide, WebContext, WebDesign, WebLeanTo, WebWall, LeanToWall, WebBuildingType } from './design';
 
 export const LENGTH_MIN = 20;
 export const LENGTH_MAX = 200;
@@ -114,6 +114,42 @@ export const isEave = (wall: WebWall) => wall === 'left' || wall === 'right';
 
 /** Length of a main wall (ft): sides run the building length, ends + divider the width. */
 export const wallLength = (d: Pick<WebDesign, 'width' | 'length'>, wall: WebWall) => (isEave(wall) ? d.length : d.width);
+
+// ─── Framed openings on the main building (owner 12/23/26) ─────────────────────
+// The quote program's "+ Add Frame Out" rules, so a design never asks for one the quote refuses: window / walk-in door /
+// garage door / custom, any width × height up to 20′ wide ("there shouldnt even be an option ... to do a frame out more
+// than 20' wide on the gable ends or eave sides"), 1′ from the corners and from each other (the no-overlap rule).
+export const FRAME_MAX_W = 20;
+export const FRAME_FOR: readonly FrameFor[] = ['window', 'walk', 'garage', 'custom'];
+/** The widest framed opening this wall takes: 20′, and 1′ in from each corner. */
+export const frameMaxW = (d: Pick<WebDesign, 'width' | 'length'>, wall: WebWall) => Math.max(0, Math.min(FRAME_MAX_W, wallLength(d, wall) - 2));
+/**
+ * How high the top of a framed opening can be: a window one under the wall's header room (as a window: sillFits); on a
+ * side wall 1′ under the eave for the header, 2′ for a garage door one (its header and the door barrel); on an end or
+ * the divider wall, the wall height.
+ */
+export function frameTop(d: Pick<WebDesign, 'height'>, wall: WebWall, f: FrameFor): number {
+  if (f === 'window') return d.height - 0.3;
+  return isEave(wall) ? d.height - (f === 'garage' ? 2 : 1) : d.height;
+}
+/** The tallest framed opening of this type the wall takes (a window one above a 1′ sill at the lowest), to the inch. */
+export const frameMaxH = (d: Pick<WebDesign, 'height'>, wall: WebWall, f: FrameFor) =>
+  Math.max(0, Math.floor((frameTop(d, wall, f) - (f === 'window' ? SILL_MIN : 0)) * 12 + 1e-9) / 12);
+/**
+ * A main-building framed opening's type: its own; an older link's door-type one (the page said "Door") by its size - a
+ * walk-in door one up to 4′ × 7′6″ (as the quote read it), else custom (the page called it "Opening (no door)").
+ */
+export function frameFor(o: { frame?: unknown; w?: unknown; h?: unknown }): FrameFor {
+  if (typeof o.frame === 'string' && (FRAME_FOR as readonly string[]).includes(o.frame)) return o.frame as FrameFor;
+  return Number(o.w) <= 4 + 1e-9 && Number(o.h) <= 7.5 + 1e-9 ? 'walk' : 'custom';
+}
+/** The size a framed opening of this type starts at on that wall (the program's starting sizes), inside its limits. */
+export function frameStart(d: Pick<WebDesign, 'width' | 'length' | 'height'>, wall: WebWall, f: FrameFor): { w: number; h: number } {
+  const s = f === 'window' ? { w: 3, h: 3 } : f === 'walk' ? { w: 3, h: 80 / 12 } : f === 'garage' ? { w: 10, h: 10 } : { w: 10, h: 8 };
+  const mw = frameMaxW(d, wall);
+  const mh = frameMaxH(d, wall, f);
+  return { w: Math.max(1, Math.min(s.w, Math.floor(mw))), h: Math.max(1, Math.min(s.h, Math.floor(mh * 2) / 2)) };
+}
 
 /**
  * Walls a door / window can go on. Every wall takes openings — the quote

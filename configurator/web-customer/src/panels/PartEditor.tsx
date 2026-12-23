@@ -22,8 +22,10 @@ export function partTitle(o: WebOpening | WebLeanToOpening): string {
   if (o.kind === 'rollup') return `Garage door ${ft(o.w)} × ${ft(o.h)}`;
   if (o.kind === 'walk') return `Walk-in door ${inch(o.w)} × ${inch(o.h)}`;
   if (o.kind === 'window') return `Window ${inch(o.w)} × ${inch(o.h)}`;
-  return `Opening (no door) ${ft(o.w)} × ${ft(o.h)}`;
+  return `${FRAME_TITLE[o.frame ?? ''] ?? 'Opening (no door)'} ${ft(o.w)} × ${ft(o.h)}`;
 }
+/** A framed opening's line by its type (12/23/26); a door-type one from before is "Opening (no door)", as it was. */
+const FRAME_TITLE: Record<string, string> = { window: 'Window opening', walk: 'Walk-in door opening', garage: 'Garage door opening', custom: 'Opening (no door)' };
 
 /**
  * " · chain hoist · brush seal" on a roll-up door's line (the hoist a size comes with: "chain hoist included");

@@ -59,9 +59,16 @@ export interface WebOpening {
   hoist?: boolean;
   /** Roll-up door: a brush seal (tops & sides) asked for. Missing = not asked. */
   seal?: boolean;
-  /** Framed opening: a door-type (floor) or window-type (raised) opening. */
-  frame?: 'door' | 'window';
+  /**
+   * Framed opening: what it is framed for (owner 12/23/26: window / walk-in door / garage door / custom, each the
+   * customer's own width × height; the quote program's "+ Add Frame Out" types). 'door' = a door-type one from an
+   * older link (the page then said "Door" / "Window"): normalize gives it a type by its size.
+   */
+  frame?: FrameFor | 'door';
 }
+
+/** What a main-building framed opening is for (the quote program's frame-out types, 12/23/26). */
+export type FrameFor = 'window' | 'walk' | 'garage' | 'custom';
 
 export type LeanToSide = 'Left Eave' | 'Right Eave' | 'Front Gable' | 'Back Gable';
 export type LeanToEnd = 'open' | 'halfEnd' | 'gable' | 'q1' | 'q2' | 'q3' | 'closed';

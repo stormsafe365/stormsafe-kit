@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Walls as a picture you tap (owner 10/17/26: "make this easy ... no ton of scrolling"): the building
  * seen from above with its four walls as buttons, each saying how it is now. Tap a wall, then tap how
  * it should be. The camera turns to that wall so the change shows on the model.
@@ -17,12 +17,12 @@ const SHORT: Record<string, string> = {
   open: 'Open',
   gableOnly: 'Gable only',
   halfClosed: 'Half closed',
-  '1panel': '3â€² from top',
-  '2panel': '6â€² from top',
-  '3panel': '9â€² from top',
-  q1: 'Â¼ closed',
-  q2: 'Â½ closed',
-  q3: 'Â¾ closed',
+  '1panel': '3′ from top',
+  '2panel': '6′ from top',
+  '3panel': '9′ from top',
+  q1: '¼ closed',
+  q2: '½ closed',
+  q3: '¾ closed',
 };
 
 export function WallsPanel() {

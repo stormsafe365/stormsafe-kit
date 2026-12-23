@@ -2740,6 +2740,10 @@ html.vv-kb .stepnav {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
 }
+/* a framed opening's four types (12/23/26): two by two */
+.presets.frame-for {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
 .preset {
   position: relative;
   display: flex;

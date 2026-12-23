@@ -17,11 +17,29 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useEditorStore } from '@/store/useEditorStore';
 import { useWebStore } from '../store';
 import { ROLLUP_COLORS, WALK_DOORS, WINDOWS, WINDOW_SILL_FT, walkDoorType, windowType } from '../model/catalog';
-import { WALL_LABEL, cloneDesign, type OpeningKind, type WebDesign, type WebOpening, type WebWall } from '../model/design';
+import { WALL_LABEL, cloneDesign, type FrameFor, type OpeningKind, type WebDesign, type WebOpening, type WebWall } from '../model/design';
 import { nextFreeId } from '../model/normalize';
 import { maxQty, respaceWithSame, spreadPositions, whyNoMore } from '../model/addMany';
 import { CUSTOMER_REF } from '../model/positions';
-import { isEave, isStandardSill, nearestSill, openingWalls, pitchRise, rollupFits, sillOptions, walkDoorFitsHeight, wallLength, windowFitsHeight } from '../model/rules';
+import {
+  FRAME_FOR,
+  FRAME_MAX_W,
+  frameFor,
+  frameMaxH,
+  frameMaxW,
+  frameStart,
+  frameTop,
+  isEave,
+  isStandardSill,
+  nearestSill,
+  openingWalls,
+  pitchRise,
+  rollupFits,
+  sillOptions,
+  walkDoorFitsHeight,
+  wallLength,
+  windowFitsHeight,
+} from '../model/rules';
 import {
   defaultPreset,
   fmtFt,
@@ -38,7 +56,7 @@ import {
   type SizePreset,
 } from '../model/sheet';
 import { cameraApi } from '../cameraFit';
-import { Note, QtyField, Segmented, Select, Stepper, Toggle, ft } from './ui';
+import { Note, QtyField, Select, Stepper, Toggle, ft } from './ui';
 import { DoorAddOns } from './DoorAddOns';
 
 export type SheetTarget = { mode: 'add'; kind: OpeningKind; wall: WebWall } | { mode: 'edit'; id: string };
@@ -54,6 +72,14 @@ const plural = (k: OpeningKind, n: number) => NOUN[k][n === 1 ? 0 : 1];
 const article = (k: OpeningKind) => (/^[aeio]/.test(NOUN[k][0]) ? 'an' : 'a');
 const camWall = (w: WebWall) => (w === 'partition' ? 'front' : w);
 const NO_ROOM = 'There isn’t room for that on this wall (openings keep 1′ from corners and from each other).';
+/** A framed opening's four types (owner 12/23/26), in the customer's words. */
+export const FRAME_WORD: Record<FrameFor, string> = { window: 'Window', walk: 'Walk-in door', garage: 'Garage door', custom: 'Custom' };
+const FRAME_HINT: Record<FrameFor, string> = {
+  window: 'Framed for a window you supply.',
+  walk: 'Framed for a walk-in door you supply.',
+  garage: 'Framed for a garage door you supply.',
+  custom: 'An open, framed opening with no door, at the size you pick.',
+};
 /** "4′2″ — standard" / "3′" for the Height off the floor pick. */
 export const sillLabel = (v: number) => `${ft(v)}${isStandardSill(v) ? ' — standard' : ''}`;
 
@@ -97,7 +123,11 @@ export function PartSheet({ target, onClose, onDone }: { target: SheetTarget; on
   const [hoist, setHoist] = useState(editing?.hoist === true);
   const [seal, setSeal] = useState(editing?.seal === true);
   const [style, setStyle] = useState(editing?.style ?? 'std');
-  const [frame, setFrame] = useState<'door' | 'window'>(editing?.frame === 'window' ? 'window' : 'door');
+  // a framed opening's type: none until the customer picks one (owner 12/22/26: "it shouldnt imediately be on any
+  // frame out yet because i have not yet selected one"); a placed one keeps its own
+  const [frame, setFrame] = useState<FrameFor | null>(editing && editing.kind === 'frame' ? frameFor(editing) : null);
+  // its size typed / stepped by the customer (a placed one: its own): a type picked after that keeps it (as the program)
+  const [frameSized, setFrameSized] = useState(!!editing);
   // a window's height off the floor (its sill): the placed part's own, else the standard 4′2″
   const [sill, setSill] = useState<number>(editing?.sill ?? WINDOW_SILL_FT);
   const [lowerTo, setLowerTo] = useState<number | null>(null);
@@ -130,10 +160,17 @@ export function PartSheet({ target, onClose, onDone }: { target: SheetTarget; on
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const preset = sizeKey === 'custom' ? null : presets.find((p) => p.key === sizeKey) ?? defaultPreset(kind, presets);
+  // a framed opening is always its own width x height (no size buttons: 12/23/26)
+  const preset = kind === 'frame' || sizeKey === 'custom' ? null : presets.find((p) => p.key === sizeKey) ?? defaultPreset(kind, presets);
   const size = preset ? { w: preset.w, h: preset.h } : custom;
   const w = size.w;
-  const h = kind === 'frame' && frame === 'window' ? Math.min(size.h, 3) : size.h;
+  const h = size.h;
+  /** Pick a framed opening's type: an untouched size takes that type's usual one; a size the customer set is kept (inside its limits). */
+  const pickFrame = (f: FrameFor) => {
+    if (!frameSized) setCustom(frameStart(d, wall, f));
+    else setCustom((c) => ({ w: Math.max(1, Math.min(c.w, frameMaxW(d, wall))), h: Math.max(1, Math.min(c.h, frameMaxH(d, wall, f))) }));
+    setFrame(f);
+  };
   const winStyle = kind === 'window' ? windowStyleFor(style, Math.round(h * 12)) : style;
   // Height off the floor: offered on windows and window-type openings; the pick snaps to what fits this wall
   const wantsSill = kind === 'window' || (kind === 'frame' && frame === 'window');
@@ -164,7 +201,7 @@ export function PartSheet({ target, onClose, onDone }: { target: SheetTarget; on
     }
     if (kind === 'walk') o.style = style;
     if (kind === 'window') o.style = winStyle;
-    if (kind === 'frame') o.frame = frame;
+    if (kind === 'frame' && frame) o.frame = frame;
     return o;
   };
 
@@ -178,8 +215,23 @@ export function PartSheet({ target, onClose, onDone }: { target: SheetTarget; on
     if (!openingWalls(d).includes(wall)) return { ...out, refused: 'This wall isn’t closed in, so nothing can go on it. Close it in the Walls step.' };
     if (!w || !h) return { ...out, refused: `No ${NOUN[kind][0]} fits on the ${wallName} right now. Pick another wall, or remove or move one there.` };
     const at: PosChoice | number = posMode === 'exact' ? exactPos : posMode;
-    // an opening's custom size stays inside the limits its boxes had (wall − 2′ wide; eave walls: wall height − 1′)
-    if (kind === 'frame' && (w > wallLength(d, wall) - 2 || h > (isEave(wall) ? d.height - 1 : d.height))) return { ...out, refused: 'That opening is too big for this wall.' };
+    // a framed opening: nothing to show until its type is picked; then the quote program's frame-out limits (12/23/26):
+    // up to 20′ wide and 1′ in from the corners, its top under the header (rules.frameTop)
+    if (kind === 'frame') {
+      if (!frame) return out;
+      if (w > FRAME_MAX_W + 1e-9) return { ...out, refused: `Openings go up to ${FRAME_MAX_W}′ wide.` };
+      if (w > frameMaxW(d, wall) + 1e-9) return { ...out, refused: `That opening is too wide for the ${wallName} (it keeps 1′ from each corner).` };
+      const top = frameTop(d, wall, frame);
+      if ((frame === 'window' ? sillUsed : 0) + h > top + 1e-9) {
+        const refused =
+          frame === 'window'
+            ? `That window opening is too tall for the ${wallName} at that height off the floor. Make it shorter or lower it.`
+            : isEave(wall)
+              ? `On a side wall ${frame === 'garage' ? 'a garage door opening' : 'an opening'} can be up to ${ft(top)} tall (${frame === 'garage' ? '2′ stays above it for the header and the door' : '1′ stays above it for the header'}).`
+              : `On the ${wallName} an opening can be up to ${ft(top)} tall.`;
+        return { ...out, refused };
+      }
+    }
 
     // ── change a placed part (as the card did: this door's size rule, then the no-overlap fit) ──
     if (editing && qty === 1) {
@@ -317,6 +369,8 @@ export function PartSheet({ target, onClose, onDone }: { target: SheetTarget; on
   const curPos = res.pos ?? (posMode === 'exact' ? exactPos : 0);
   const walls = openingWalls(d);
   const showPos = qty === 1;
+  /** A framed opening whose type is not picked yet: only the four types show. */
+  const needsFor = kind === 'frame' && !frame;
   const title = `${SHEET_KIND[kind]} · ${info.name}`;
   const walkOpts = WALK_DOORS.map((t) => ({ value: t.key, label: t.name, disabled: impact && !t.impact }));
   const winOpts = WINDOWS.filter((t) => t.hIn === Math.round(h * 12)).map((t) => ({ value: t.key, label: t.name, disabled: impact && !t.impact }));
@@ -357,8 +411,37 @@ export function PartSheet({ target, onClose, onDone }: { target: SheetTarget; on
         />
       ) : null}
 
+      {/* ── a framed opening: 1. what it is for, 2. its width x height (owner 12/23/26) ── */}
+      {kind === 'frame' ? (
+        <>
+          <h4 className="sheet-step">1. What is it for?</h4>
+          <div className="presets frame-for" role="radiogroup" aria-label="What the opening is for">
+            {FRAME_FOR.map((f) => (
+              <button key={f} type="button" role="radio" aria-checked={frame === f} className={`preset${frame === f ? ' on' : ''}`} onClick={() => pickFrame(f)}>
+                <span className="preset-size">{FRAME_WORD[f]}</span>
+              </button>
+            ))}
+          </div>
+          <p className="field-hint">{frame ? FRAME_HINT[frame] : 'Pick one to see it on your building.'}</p>
+          {frame ? (
+            <>
+              <h4 className="sheet-step">2. Size</h4>
+              <div className="part-grid">
+                <Stepper label="Width" value={custom.w} min={1} max={Math.max(1, frameMaxW(d, wall))} onChange={(v) => (setFrameSized(true), setCustom((c) => ({ ...c, w: v })))} />
+                <Stepper label="Height" value={custom.h} min={1} max={Math.max(1, frameMaxH(d, wall, frame))} onChange={(v) => (setFrameSized(true), setCustom((c) => ({ ...c, h: v })))} />
+              </div>
+              <p className="field-hint">
+                Up to {Math.max(1, Math.floor(frameMaxW(d, wall) * 100) / 100)}′ wide{frameMaxW(d, wall) >= FRAME_MAX_W ? ' (the most for a framed opening)' : ''} and{' '}
+                {ft(frameMaxH(d, wall, frame))} tall on this wall.
+              </p>
+            </>
+          ) : null}
+        </>
+      ) : null}
+
       {/* ── 1. Choose size ── */}
-      <h4 className="sheet-step">1. Choose size</h4>
+      {kind !== 'frame' ? <h4 className="sheet-step">1. Choose size</h4> : null}
+      {kind !== 'frame' ? (
       <div className="presets" role="radiogroup" aria-label="Size">
         {presets.map((p) => {
           const on = sizeKey !== 'custom' && preset?.key === p.key;
@@ -379,7 +462,7 @@ export function PartSheet({ target, onClose, onDone }: { target: SheetTarget; on
             </button>
           );
         })}
-        {kind === 'rollup' || kind === 'frame' ? (
+        {kind === 'rollup' ? (
           <button
             type="button"
             role="radio"
@@ -390,10 +473,11 @@ export function PartSheet({ target, onClose, onDone }: { target: SheetTarget; on
               setCustom({ w, h });
             }}
           >
-            <span className="preset-size">{kind === 'rollup' ? 'More sizes' : 'Custom size'}</span>
+            <span className="preset-size">More sizes</span>
           </button>
         ) : null}
       </div>
+      ) : null}
       {sizeKey === 'custom' && kind === 'rollup' ? (
         <Select<string>
           label="Door size"
@@ -405,29 +489,13 @@ export function PartSheet({ target, onClose, onDone }: { target: SheetTarget; on
           }}
         />
       ) : null}
-      {sizeKey === 'custom' && kind === 'frame' ? (
-        <div className="part-grid">
-          <Stepper label="Width" value={custom.w} min={1} max={Math.max(1, face - 2)} onChange={(v) => setCustom((c) => ({ ...c, w: v }))} />
-          <Stepper label="Height" value={custom.h} min={1} max={Math.max(1, isEave(wall) ? d.height - 1 : d.height)} onChange={(v) => setCustom((c) => ({ ...c, h: v }))} />
-        </div>
-      ) : null}
       {kind === 'rollup' ? (
         <Select label="Door color" value={color} options={ROLLUP_COLORS.map((c) => ({ value: c.key, label: c.name }))} onChange={setColor} />
       ) : kind === 'walk' ? (
         <Select label="Door style" value={walkDoorType(style)?.key ?? 'std'} options={walkOpts} onChange={setStyle} />
       ) : kind === 'window' ? (
         <Select label="Window" value={windowType(winStyle)?.key ?? 'std'} options={winOpts} onChange={setStyle} />
-      ) : (
-        <Segmented
-          label="For"
-          value={frame}
-          options={[
-            { value: 'door', label: 'Door' },
-            { value: 'window', label: 'Window' },
-          ]}
-          onChange={setFrame}
-        />
-      )}
+      ) : null}
       {wantsSill && sillOpts.length ? (
         <Select<number>
           label="Height off the floor"
@@ -438,11 +506,11 @@ export function PartSheet({ target, onClose, onDone }: { target: SheetTarget; on
         />
       ) : null}
       {kind === 'rollup' && w && h ? <DoorAddOns w={w} h={h} hoist={hoist} seal={seal} onHoist={setHoist} onSeal={setSeal} /> : null}
-      {mostFit >= 1 ? <QtyField value={qty} max={mostFit} onChange={setQty} reason={qty >= mostFit ? qtyWhy : null} /> : null}
+      {mostFit >= 1 && !needsFor ? <QtyField value={qty} max={mostFit} onChange={setQty} reason={qty >= mostFit ? qtyWhy : null} /> : null}
 
-      {/* ── 2. Position ── */}
-      <h4 className="sheet-step">2. Position</h4>
-      {showPos ? (
+      {/* ── 2. Position (a framed opening: 3., once its type is picked) ── */}
+      {needsFor ? null : <h4 className="sheet-step">{kind === 'frame' ? '3' : '2'}. Position</h4>}
+      {needsFor ? null : showPos ? (
         <>
           <div className="seg posseg" role="radiogroup" aria-label="Position on the wall">
             {(['left', 'center', 'right'] as PosChoice[]).map((c) => (
@@ -492,7 +560,6 @@ export function PartSheet({ target, onClose, onDone }: { target: SheetTarget; on
           Make the garage doors there {ft(res.tallFix.lowerTo)} tall and add another
         </button>
       ) : null}
-      {kind === 'frame' ? <p className="field-hint">An opening is framed and ready for a door or window you supply.</p> : null}
       {impact && (kind === 'walk' || kind === 'window') ? <p className="field-hint">Impact-rated for your area.</p> : null}
 
       <div className="sheet-actions">

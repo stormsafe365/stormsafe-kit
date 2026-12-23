@@ -140,6 +140,22 @@ body.s5-new .s5-card .row .ltoff-wrap .ltoff-ref{width:auto!important}
 .pos-toggle{display:flex;border:1px solid var(--bv);border-radius:4px;overflow:hidden}
 .pos-toggle button{border:none;padding:3px 8px;font-size:14px;font-weight:600;cursor:pointer;background:var(--d4);color:var(--mt)}
 .pos-toggle button.active{background:var(--t2);color:var(--d)}
+/* 12-23a: + Add Frame Out */
+.fo-head{font-size:12px;font-weight:700;color:var(--t);letter-spacing:.5px;text-transform:uppercase;margin:0 26px 7px 0}
+.fo-kinds{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:0 0 7px}
+.fo-kb{border:1px solid var(--bv);border-radius:6px;background:var(--d3);color:var(--tx);padding:9px 4px;font-size:14px;font-weight:600;cursor:pointer;font-family:var(--b),Arial,sans-serif;line-height:1.2}
+.fo-kb:hover{border-color:var(--t)}
+.fo-kb.on{background:var(--t2);border-color:var(--t);color:var(--d)}
+.fo-kb:focus-visible{outline:2px solid var(--t);outline-offset:1px}
+.fo-hint{font-size:12px;color:var(--sb);margin:0 0 6px;line-height:1.4}
+.fo-price{margin:6px 0 5px;padding:7px 9px;border-left:3px solid var(--t);background:var(--tbg);border-radius:0 5px 5px 0;font-size:13px;color:var(--tx);line-height:1.45}
+.fo-price b{color:var(--t)}
+.fo-price.need{border-left-color:#f59e0b;background:rgba(245,158,11,.12)}
+.fo-bad{margin:5px 0;padding:6px 9px;background:#fee2e2;color:#991b1b;border-left:3px solid #dc2626;border-radius:0 4px 4px 0;font-size:12.5px;line-height:1.45}
+.fo-bad.wn{background:rgba(245,158,11,.14);color:#fbbf24;border-left-color:#f59e0b}
+.fo-fix{display:inline-block;margin:4px 6px 0 0;padding:2px 9px;border:1px solid #dc2626;border-radius:4px;background:#fff;color:#991b1b;font-weight:700;cursor:pointer;font-size:12px;font-family:var(--b),Arial,sans-serif}
+body.s5-new .fo-head{display:none}
+@media(max-width:480px){.fo-kinds{grid-template-columns:repeat(2,1fr)}}
 /* Blueprint toggle */
 .bvt-bar{display:flex;gap:8px;margin-bottom:14px}
 .bvt-btn{padding:7px 16px;border-radius:5px;font-family:var(--h);font-size:8px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;border:1px solid var(--bv);background:var(--d4);color:var(--mt);cursor:pointer;transition:all .2s}
@@ -711,7 +727,7 @@ body.s5-new .s5-card .row .ltoff-wrap .ltoff-ref{width:auto!important}
 <div class="sec">
   <div class="st">10 — Additional Components</div>
   <div id="acl"></div>
-  <button class="ab" type="button" onclick="aAC()">+ Add Component</button>
+  <button class="ab" type="button" onclick="aFO()">+ Add Frame Out</button> <button class="ab" type="button" onclick="aAC()">+ Add Component</button>
 </div>
 
 <!-- 11. COLORS (moved here per request — after Additional Components, before Site Info) -->
@@ -3866,11 +3882,11 @@ function switchMfr(key){
     var cur = el.querySelector('.act');
     if(!cur) return;
     var curVal = cur.value;
-    var opts = Object.keys(AC_PRICES).map(function(k){
-      return '<option value="'+k.replace(/"/g,'&quot;')+'">'+k+(AC_PRICES[k]?' — '+fC(AC_PRICES[k]):'')+'</option>';
-    }).join('');
+    var _am = el.dataset.acMode || 'all'; // 12-23a: a new component / frame-out keeps its own list ('all' = as before)
+    var opts = acOptsHTML(_am);
     cur.innerHTML = opts;
-    cur.value = (AC_PRICES[curVal]!==undefined) ? curVal : Object.keys(AC_PRICES)[0];
+    if(_am==='fo' || _am==='new') cur.value = Array.prototype.some.call(cur.options,function(o){ return o.value===curVal; }) ? curVal : '';
+    else cur.value = (AC_PRICES[curVal]!==undefined) ? curVal : Object.keys(AC_PRICES)[0];
     updACPrice(cur);
   });
   // Rebuild WTD and window door entries to reflect new pricing labels
@@ -9246,6 +9262,7 @@ function acCustomBook(comp, el){
 // Unit price of an additional component - ONE function for gAC, the quote PDF and the contract: the catalog / book
 // price; custom sizes and "Custom — see notes" take the typed price (a blank one: acCustomBook).
 function acCompUnit(comp, el){
+  if(foIsBox(el)) return foKindOf(el)?foBoxUnit(el).p:0; // 12-23a: + Add Frame Out
   var u=acUnitPrice(comp, el);
   if(comp==='Custom — see notes' || comp.indexOf('(Custom Size)')>=0){
     var _ap=el && el.querySelector('.acp');
@@ -9270,12 +9287,16 @@ function gAC(){
   });
   return t;
 }
-function aAC(){
+function aAC(mode){
+  // 12-23a: mode 'new' (the + Add Component button / Section 5) = starts on "— Pick a component —" and lists no framed
+  // openings (they are + Add Frame Out now; the 45° angle and the Double-Tubed End stay - charges, not openings);
+  // 'all' = a reopened quote's row: the full list, exactly as before; 'fo' = a frame-out (aFO).
+  mode=(mode==='all'||mode==='fo')?mode:'new';
+  if(mode==='fo') return aFO();
   var d=document.createElement('div');
   d.className='ace entry';
-  var opts=Object.keys(AC_PRICES).map(function(k){
-    return '<option value="'+k.replace(/"/g,'&quot;')+'">'+k+(AC_PRICES[k]?' — '+fC(AC_PRICES[k]):'')+'</option>';
-  }).join('');
+  d.dataset.acMode=mode;
+  var opts=acOptsHTML(mode);
   d.innerHTML=
     '<div class="row"><label>Component</label>'+
     '<select class="act" onchange="updACPrice(this)">'+opts+'</select></div>'+
@@ -9317,6 +9338,248 @@ function aAC(){
   d.appendChild(mkRm('.ace'));
   G('acl').appendChild(d);
   rc();
+}
+// ── FRAME OUTS (12-23a, owner 12/23/26) ─────────────────────────────────────
+// "+ Add Frame Out" makes a Section 10 entry (.ace.fo-box) that starts EMPTY: the rep picks what it is for (Window /
+// Walk-in door / Garage door / Custom), then its wall, width and height (+ height off the floor for a window).
+// Underneath it is one of the four existing custom-size framed-opening rows (.act + .fo-cw / .fo-ch / .fo-sill / .fo-loc /
+// .acq / positions), so the 3D, elevations, spacing pages, the no-overlap model (1' at each corner and between openings -
+// the CRM's rules), side frames and save / restore read it exactly as before. Its price is the book price for what it
+// is (foBoxUnit) - a typed price only where the book has none, and then the quote / contract will not print without it.
+// Never over 20' wide (owner 12/23/26). Rows saved before 12-23a (no fo-kind) reopen exactly as they were.
+var FO_MAX_W=20;
+var FO_KINDS={
+  window:{label:'Window', act:'Framed Opening — Window (Custom Size)', w:3, h:3, noun:'window frame-out'},
+  walk:{label:'Walk-in door', act:'Framed Opening — Custom Walk-Through Door (Custom Size)', w:3, h:6.67, noun:'walk-in door frame-out'},
+  garage:{label:'Garage door', act:'Framed Opening — Custom Garage Door (Custom Size)', w:10, h:10, noun:'garage door frame-out'},
+  custom:{label:'Custom', act:'Framed Opening — Custom Frame Out (Custom Size)', w:10, h:8, noun:'custom frame-out'}
+};
+var FO_ORDER=['window','walk','garage','custom'];
+function foIsBox(el){ return !!(el && el.classList && el.classList.contains('fo-box')); }
+function foKindOf(el){ var k=foIsBox(el)?((el.querySelector('.fo-kind')||{}).value||''):''; return FO_KINDS[k]?k:''; }
+function foFt(x){ return _dimFtIn(x).replace(/'/g,'\u2032').replace(/"/g,'\u2033'); }
+function foMfrName(){ return ACTIVE_MFR==='CA'?'CA':'CCI'; }
+// A catalog row that is an opening on a wall (not the 45° angle / Double-Tubed End charges).
+function acIsOpeningRow(k){ return String(k).indexOf('Framed Opening')===0 && String(k).indexOf('45')<0 && String(k).indexOf('Double-Tubed')<0; }
+function acOptsHTML(mode){
+  var esc=function(k){ return String(k).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;'); };
+  if(mode==='fo') return '<option value=""></option>'+FO_ORDER.map(function(k){ return '<option value="'+esc(FO_KINDS[k].act)+'">'+esc(FO_KINDS[k].act)+'</option>'; }).join('');
+  var keys=Object.keys(AC_PRICES).filter(function(k){ return mode!=='new' || !acIsOpeningRow(k); });
+  return (mode==='new'?'<option value="">— Pick a component —</option>':'')+keys.map(function(k){
+    return '<option value="'+k.replace(/"/g,'&quot;')+'">'+k+(AC_PRICES[k]?' — '+fC(AC_PRICES[k]):'')+'</option>';
+  }).join('');
+}
+function aFO(){
+  var d=document.createElement('div');
+  d.className='ace entry fo-box';
+  d.dataset.acMode='fo';
+  d.innerHTML=
+    '<div class="fo-head">Frame out</div>'+
+    '<input type="hidden" class="fo-kind" value="">'+
+    '<div class="fo-kinds" role="group" aria-label="What the frame-out is for">'+
+      FO_ORDER.map(function(k){ return '<button type="button" class="fo-kb" data-kind="'+k+'" aria-pressed="false" onclick="foPickKind(this)">'+FO_KINDS[k].label+'</button>'; }).join('')+
+    '</div>'+
+    '<div class="fo-hint">An opening framed for a door or window you supply. Roll-up doors, walk doors and windows from the manufacturer have their own sections.</div>'+
+    '<div class="fo-body hidden">'+
+      '<div class="row fo-act-row hidden"><label>Component</label><select class="act" onchange="updACPrice(this)">'+acOptsHTML('fo')+'</select></div>'+
+      '<div class="row fo-loc-row"><label>Wall</label>'+
+      '<select class="fo-loc" onchange="refreshPosLabels(this.closest(\'.ace\'));foSfVis(this.closest(\'.ace\'));rc()">'+
+      '<option>Front Gable End</option><option>Back Gable End</option><option>Left Eave Side</option><option>Right Eave Side</option>'+
+      '</select></div>'+
+      '<div class="fo-custom-size-box">'+
+        '<div class="row"><label>Measure in</label><select class="fo-unit" onchange="foUnitChange(this)"><option value="ft">Feet</option><option value="in">Inches</option></select></div>'+
+        '<div class="row fo-cw-row"><label class="fo-cw-label">Opening Width (ft)</label><input type="number" class="fo-cw" min="1" max="20" step="0.5" oninput="foSized(this)"></div>'+
+        '<div class="row fo-ch-row"><label class="fo-ch-label">Opening Height (ft)</label><input type="number" class="fo-ch" min="1" max="20" step="0.5" oninput="foSized(this)"></div>'+
+      '</div>'+
+      '<div class="row fo-sill-row hidden"><label>Height off the floor (ft)</label><input type="number" class="fo-sill" value="4.17" min="0" max="30" step="0.25" oninput="rc()" title="Bottom of the window opening off the floor - standard 4&#39;2&#34; (4.17 ft)"></div>'+
+      '<div class="row"><label>Quantity</label><select class="acq" onchange="updFOPosIfNeeded(this.closest(\'.ace\'));rc()">'+
+      [1,2,3,4,5,6].map(function(n){ return '<option value="'+n+'">'+n+'</option>'; }).join('')+'</select></div>'+
+      '<div class="row fo-sf-row hidden"><label>Side Frame(s)</label><select class="fo-sf" onchange="rc()"><option value="0">None</option><option value="1">1 (+$150)</option></select></div>'+
+      '<input type="hidden" class="fo-disp-unit" value="ft">'+
+      '<div class="pos-section fo-pos-section"></div>'+
+      '<div class="fo-price hidden" aria-live="polite"></div>'+
+      '<div class="row acp-row hidden"><label>CCI\u2019s price ($ each)</label><input type="number" class="acp" placeholder="type it" min="0" oninput="rc()"></div>'+
+      '<div class="fo-bad-box" aria-live="polite"></div>'+
+    '</div>';
+  d.appendChild(mkRm('.ace'));
+  G('acl').appendChild(d);
+  rc();
+  return d;
+}
+// The rep typed a size: it stays when they switch what the frame-out is for.
+function foSized(inp){ var el=inp&&inp.closest('.ace'); if(el) el.dataset.foSized='1'; rc(); }
+function foPickKind(btn){
+  var el=btn&&btn.closest('.ace'); if(!foIsBox(el)) return;
+  var k=btn.getAttribute('data-kind'), K=FO_KINDS[k]; if(!K) return;
+  var ki=el.querySelector('.fo-kind'); if(!ki || ki.value===k) return;
+  var first=!ki.value;
+  ki.value=k;
+  if(el.dataset.foSized!=='1'){
+    // an untouched size takes this kind's usual one - never taller than the wall allows
+    var u=el.querySelector('.fo-unit'), kk=(u&&u.value==='in')?12:1, L=foBoxLimits(el,k), h=K.h;
+    if(L.bh>0){ var room=L.maxTop-(k==='window'?foSillFt(el):0); if(room>=1 && h>room) h=Math.floor(room*2)/2; }
+    el.querySelector('.fo-cw').value=String(Math.round(K.w*kk*100)/100);
+    el.querySelector('.fo-ch').value=String(Math.round(h*kk*100)/100);
+  }
+  if(first) el.dataset.ovlSeq=String(++_ovlSeqN); // the newest opening on its wall: if it doesn't fit, IT is flagged
+  var a=el.querySelector('.act'); a.value=K.act;
+  updACPrice(a); // its rows + positions, then rc()
+}
+// Height limits (CCI Dealer Handbook p17 / p22): on a side (eave) wall a walk-in door frame-out needs the building 1'
+// taller than it, a garage door 2' (header + door barrel); windows / custom keep 1' under the eave too. On an end (and
+// the partition) the top stays at or under the legs.
+function foBoxLimits(el,k){
+  k=k||foKindOf(el);
+  var loc=(el.querySelector('.fo-loc')||{}).value||'', eave=isEaveSide(loc);
+  var bh=parseFloat((G('bh')||{}).value)||0, hdr=(k==='window')?0.3:(eave?(k==='garage'?2:1):0); // a window: the Windows section's / design page's 0.3' header room, any wall
+  return {loc:loc, eave:eave, bh:bh, hdr:hdr, maxTop:bh-hdr};
+}
+// The book price of a frame-out: {p, why, need}. need = no book price - the typed manufacturer's price is used.
+//   CCI (Dealer Handbook p22 "Frame-outs", p17, Price Book 2 p2/p4/p6, CCI 62'-100' sheet 4/30/26):
+//     window      $75 up to 3' x 3', $150 over (manufacturer-corrected quotes 7/24/26 - cciCustomWinPrice)
+//     walk-in     $90 up to 36" x 80"; over: $150 on an end, $250 on a side (extra header)
+//     garage door / custom: end (or partition) $150 up to 60' wide; side 12'-30' wide = "Side Openings - Without Garage
+//                 Door" by width ($250 up to 10' ... $500 at 20', rounds up), 32'-60' wide $425 up to 16' (17'-20': the
+//                 12'-30' chart - CCI has no wide-span price there, as the catalog rows), 62'-100' wide $1,250 up to 20'
+//   CA (book §1E): window $75 · walk-in $90 ($180 up to 6' wide, the double door) · garage door / custom $150
+function foBoxUnit(el){
+  var k=foKindOf(el), none={p:0, why:'', need:false}; if(!k) return none;
+  var loc=(el.querySelector('.fo-loc')||{}).value||'', eave=isEaveSide(loc), s=foCustomFeet(el), w=s.w, h=s.h;
+  var bw=parseInt((G('bw')||{}).value)||0; if(bw % 2 === 1) bw++;
+  var typed=parseFloat((el.querySelector('.acp')||{}).value)||0, E=1e-6, r=null;
+  if(w>FO_MAX_W+E) return {p:0, why:'', need:false, over:true}; // never over 20' wide (foBoxIssues says so)
+  if(ACTIVE_MFR==='CCI'){
+    if(k==='window') r=(w<=3+E && h<=3+E)?{p:75, why:'CCI window frame-out up to 3\u2032 \u00d7 3\u2032'}:{p:150, why:'CCI window frame-out over 3\u2032 \u00d7 3\u2032'};
+    else if(k==='walk') r=(w<=3+E && h<=6.67+0.005)?{p:90, why:'CCI walk-in door frame-out up to 36\u2033 \u00d7 80\u2033'}
+      :(eave?{p:250, why:'CCI walk-in door frame-out over 36\u2033 \u00d7 80\u2033 on a side wall (extra header)'}:{p:150, why:'CCI walk-in door frame-out over 36\u2033 \u00d7 80\u2033 on an end'});
+    else if(!eave) r=(bw<=60)?{p:150, why:'CCI frame-out on an end'}:null;
+    else if(cciWideOn(bw)) r={p:1250, why:'CCI 62\u2032\u2013100\u2032 wide: side opening without a garage door, up to 20\u2032'};
+    else {
+      var cap=w<=10+E?10:w<=12+E?12:w<=14+E?14:w<=16+E?16:w<=18+E?18:20;
+      if(bw>=32 && bw<=60 && w<=16+E) r={p:425, why:'CCI 32\u2032\u201360\u2032 wide: side opening up to 16\u2032'};
+      else r={p:cciSideOpenNoDoor(w), why:'CCI side opening without a garage door, up to '+cap+'\u2032 wide'+((bw>=32 && bw<=60)?' (no wide-span price over 16\u2032 - the 12\u2032\u201330\u2032 chart)':'')};
+    }
+  } else if(ACTIVE_MFR==='CA'){
+    if(k==='window') r={p:75, why:'CA window frame-out'};
+    else if(k==='walk') r=(w<=3+E)?{p:90, why:'CA walk-in door frame-out'}:(w<=6+E)?{p:180, why:'CA double-door frame-out (up to 6\u2032 wide)'}:null;
+    else r={p:150, why:'CA garage-door frame-out'};
+  } else return {p:typed, why:'', need:false};
+  if(r && r.p>0) return {p:r.p, why:r.why, need:false};
+  return {p:typed, why:'', need:true};
+}
+// Rule breaks on a frame-out: [{msg, short, fix:[{t:'w'|'h'|'sill', v, label}], warn, price, ovl}].
+function foBoxIssues(el){
+  var out=[], k=foKindOf(el), K=FO_KINDS[k];
+  if(!K){ out.push({msg:'Pick what this frame-out is for (window, walk-in door, garage door or custom), or remove it.', short:'pick what it\u2019s for'}); return out; }
+  var cw=parseFloat((el.querySelector('.fo-cw')||{}).value), ch=parseFloat((el.querySelector('.fo-ch')||{}).value);
+  if(!(cw>0) || !(ch>0)){ out.push({msg:'Type its width and height.', short:'type its width and height'}); return out; }
+  var s=foCustomFeet(el), w=s.w, h=s.h, L=foBoxLimits(el,k), E=1e-6;
+  if(w>FO_MAX_W+E) out.push({msg:'Too wide: frame-outs go up to 20\u2032 wide.'+(L.eave?'':' For a wider opening on an end, make that end Gable Only or a half end in Section 4 instead.'), short:'over 20\u2032 wide', fix:[{t:'w', v:FO_MAX_W, label:'Use 20\u2032 wide'}]});
+  if(L.bh>0){
+    var yo=(k==='window')?foSillFt(el):0, top=yo+h;
+    if(top>L.maxTop+E){
+      var fx=[];
+      if(k==='window'){
+        var ns=Math.floor((L.maxTop-h)*4)/4, nh=Math.floor((L.maxTop-yo)*2)/2;
+        if(ns>=0.5) fx.push({t:'sill', v:ns, label:'Use '+foFt(ns)+' off the floor'});
+        if(nh>=1) fx.push({t:'h', v:nh, label:'Use '+foFt(nh)+' tall'});
+        out.push({msg:'Too high: the window top would be '+foFt(top)+' off the floor. Keep its top under the '+foFt(L.bh)+(L.eave?' eave':' legs')+' (header room), up to '+foFt(Math.floor(L.maxTop*4)/4)+'.', short:'window top too high', fix:fx});
+      } else {
+        var mh=Math.floor(L.maxTop*2)/2;
+        if(mh>=1) fx.push({t:'h', v:mh, label:'Use '+foFt(mh)+' tall'});
+        out.push({msg:'Too tall: with '+foFt(L.bh)+' legs this '+(L.eave?'side wall':'end')+' takes up to '+foFt(Math.max(0,L.maxTop))+' tall'+(L.eave?(' ('+L.hdr+'\u2032 above it for the header'+(k==='garage'?' and the door barrel':'')+')'):'')+'.', short:'too tall for this wall', fix:fx});
+      }
+    }
+  }
+  var P=foBoxUnit(el);
+  if(P.need && !(P.p>0)) out.push({msg:'No '+foMfrName()+' book price for this '+K.noun+': type '+foMfrName()+'\u2019s price.', short:'type '+foMfrName()+'\u2019s price', price:true});
+  // the no-overlap model's own flag (1' at each corner and between openings) - with the width that does fit
+  if(el.querySelector(':scope > .ovl-warn')){
+    var fw=foFitWidth(el);
+    if(fw>0 && fw<w-E) out.push({msg:'Fits on this wall at '+foFt(fw)+' wide (1\u2032 at each corner and between openings).', short:'fits at '+foFt(fw)+' wide', fix:[{t:'w', v:fw, label:'Use '+foFt(fw)+' wide'}], ovl:true});
+  }
+  try{ if(_ovlWallOpen(el, L.loc)) out.push({msg:'This wall is set to Open (no sheeting) in Section 4.', short:'its wall is open', warn:true}); }catch(e){}
+  return out;
+}
+// The widest size (½' steps, at or under today's) that clears the no-overlap check on its wall; 0 = none.
+function foFitWidth(el){
+  var cw=el.querySelector('.fo-cw'), u=el.querySelector('.fo-unit'), kk=(u&&u.value==='in')?12:1, orig=cw.value, cur=foCustomFeet(el).w, best=0;
+  try{
+    for(var w=Math.min(FO_MAX_W, Math.ceil(cur*2)/2-0.5); w>=1; w-=0.5){
+      cw.value=String(Math.round(w*kk*100)/100);
+      if(ovlTry(el,{bump:true, unkeep:true}).ok){ best=w; break; }
+    }
+  } finally { cw.value=orig; }
+  return best;
+}
+function foFix(btn){
+  var el=btn&&btn.closest('.ace'); if(!foIsBox(el)) return;
+  var t=btn.getAttribute('data-t'), v=parseFloat(btn.getAttribute('data-v')); if(!isFinite(v)) return;
+  var u=el.querySelector('.fo-unit'), kk=(u&&u.value==='in')?12:1;
+  if(t==='w') el.querySelector('.fo-cw').value=String(Math.round(v*kk*100)/100);
+  else if(t==='h') el.querySelector('.fo-ch').value=String(Math.round(v*kk*100)/100);
+  else if(t==='sill') el.querySelector('.fo-sill').value=String(Math.round(v*100)/100);
+  el.dataset.foSized='1';
+  rc();
+}
+// The printed name: "Framed Opening — Garage Door 12' W × 10' H" (+ the window's height off the floor).
+function foBoxLabel(el){
+  var k=foKindOf(el); if(!k) return '';
+  var s=foCustomFeet(el), nm={window:'Window', walk:'Walk-In Door', garage:'Garage Door', custom:'Custom'}[k];
+  return 'Framed Opening — '+nm+' '+_dimFtIn(s.w)+' W \u00d7 '+_dimFtIn(s.h)+' H'+(k==='window'?(', '+_dimFtIn(foSillFt(el))+' off the floor'):'');
+}
+// The first thing that stops the quote / contract / revised layout / text quote / send-to-client.
+function foBoxPrintIssue(){
+  var bx=document.querySelectorAll('.ace.fo-box');
+  for(var i=0;i<bx.length;i++){
+    var el=bx[i], K=FO_KINDS[foKindOf(el)], iss=foBoxIssues(el).filter(function(x){ return !x.warn && !x.ovl; });
+    if(iss.length) return (K?('the '+K.noun+' on the '+((el.querySelector('.fo-loc')||{}).value||'wall')):'a frame-out')+': '+iss[0].msg;
+  }
+  return '';
+}
+// Every rc() pass: the box shows what it is, its price and what is wrong. Never changes a price input.
+function foBoxSync(el){
+  var k=foKindOf(el), K=FO_KINDS[k];
+  el.querySelectorAll('.fo-kb').forEach(function(b){ var on=b.getAttribute('data-kind')===k; b.classList.toggle('on',on); b.setAttribute('aria-pressed',on?'true':'false'); });
+  var body=el.querySelector('.fo-body'); if(body) body.classList.toggle('hidden',!K);
+  var hint=el.querySelector('.fo-hint'); if(hint) hint.classList.toggle('hidden',!!K);
+  var du=el.querySelector('.fo-disp-unit'), un=el.querySelector('.fo-unit'); if(du && un && du.value!==un.value) du.value=un.value;
+  // CCI: the side-opening price covers the framing - no side frame is charged (foSfVis), so no truss / side-frame note
+  var tw=el.querySelector(':scope > .truss-warn'); if(tw && ACTIVE_MFR==='CCI' && tw.style.display!=='none') tw.style.display='none';
+  var mn=foMfrName(), P=K?foBoxUnit(el):null, qty=parseInt((el.querySelector('.acq')||{}).value)||1;
+  var ar=el.querySelector('.acp-row');
+  if(ar){
+    ar.classList.toggle('hidden',!(K && P.need));
+    var al=ar.querySelector('label'), lt=mn+'\u2019s price ($ each)'; if(al && al.textContent!==lt) al.textContent=lt;
+    var ap=ar.querySelector('.acp'); if(ap && ap.placeholder!=='type it') ap.placeholder='type it';
+  }
+  var pr=el.querySelector('.fo-price');
+  if(pr){
+    var ph='';
+    if(K && !P.over){
+      if(!P.need) ph='<b>'+fC(P.p)+'</b> each \u2014 '+_ovlEsc(P.why)+(qty>1?(' \u00b7 '+qty+' \u00d7 '+fC(P.p)+' = <b>'+fC(P.p*qty)+'</b>'):'');
+      else if(P.p>0) ph='<b>'+fC(P.p)+'</b> each \u2014 '+mn+'\u2019s price, typed below (no book price for this size)'+(qty>1?(' \u00b7 '+qty+' \u00d7 '+fC(P.p)+' = <b>'+fC(P.p*qty)+'</b>'):'');
+      else ph='No '+mn+' book price for this '+_ovlEsc(K.noun)+' \u2014 type '+mn+'\u2019s price below.';
+    }
+    pr.classList.toggle('hidden',!ph);
+    pr.classList.toggle('need',!!(K && P.need && !(P.p>0)));
+    if(pr.innerHTML!==ph) pr.innerHTML=ph;
+  }
+  var bx=el.querySelector('.fo-bad-box');
+  if(bx){
+    var html=(K?foBoxIssues(el):[]).filter(function(i){ return !i.price; }).map(function(i){
+      return '<div class="fo-bad'+(i.warn?' wn':'')+'">\u26a0 '+_ovlEsc(i.msg)+((i.fix&&i.fix.length)?('<br>'+i.fix.map(function(f){ return '<button type="button" class="fo-fix" data-t="'+f.t+'" data-v="'+f.v+'" onclick="foFix(this)">'+_ovlEsc(f.label)+'</button>'; }).join('')):'')+'</div>';
+    }).join('');
+    if(bx.innerHTML!==html) bx.innerHTML=html;
+  }
+}
+function foBoxRefreshAll(){ document.querySelectorAll('.ace.fo-box').forEach(function(el){ try{ foBoxSync(el); }catch(e){ console.warn('frame-out box failed:', e); } }); }
+// Reopen a saved frame-out: what it is for + its size counts as typed.
+function foBoxRestore(el,d){
+  if(!foIsBox(el)) return;
+  var ki=el.querySelector('.fo-kind'); if(ki) ki.value=FO_KINDS[d['fo-kind']]?d['fo-kind']:'';
+  el.dataset.foSized='1';
+  foBoxSync(el);
 }
 function updACPrice(sel){
   var entry=sel.closest('.ace');
@@ -9376,7 +9639,7 @@ function ltAccFoUnitPrice(ae, aloc){
 // the size changes. Only overwrites the box when it's empty or still holding
 // a rule value (75/150) — a hand-entered price is left alone.
 function foAutoCustomWinPrice(entry){
-  if(ACTIVE_MFR!=='CCI'||!entry) return;
+  if(ACTIVE_MFR!=='CCI'||!entry||foIsBox(entry)) return; // 12-23a: a frame-out prices itself (foBoxUnit)
   var comp=(entry.querySelector('.act')||{}).value||'';
   if(comp.indexOf('Window (Custom Size)')<0) return;
   var acp=entry.querySelector('.acp'); if(!acp) return;
@@ -9423,8 +9686,9 @@ function foApplyUnit(entry){
   if(cwl) cwl.textContent='Opening Width ('+(inIn?'in':'ft')+')';
   if(chl) chl.textContent='Opening Height ('+(inIn?'in':'ft')+')';
   var cw=entry.querySelector('.fo-cw'), ch=entry.querySelector('.fo-ch');
-  if(cw){ cw.step=inIn?'1':'0.5'; cw.max=inIn?'288':'24'; cw.placeholder=inIn?'120':'10'; }
-  if(ch){ ch.step=inIn?'1':'0.5'; ch.max=inIn?'192':'16'; ch.placeholder=inIn?'96':'8'; }
+  var _fb=foIsBox(entry); // 12-23a: a frame-out: up to 20' wide (and up to 20' tall - the wall decides)
+  if(cw){ cw.step=inIn?'1':'0.5'; cw.max=inIn?(_fb?'240':'288'):(_fb?'20':'24'); cw.placeholder=inIn?'120':'10'; }
+  if(ch){ ch.step=inIn?'1':'0.5'; ch.max=inIn?(_fb?'240':'192'):(_fb?'20':'16'); ch.placeholder=inIn?'96':'8'; }
 }
 // User toggled the ft/in unit: convert the existing numbers so the physical size
 // is unchanged, then relabel + recalc.
@@ -11696,6 +11960,8 @@ function ovlPrintIssue(){
   return '';
 }
 function ovlPrintBlock(){
+  var _fbm=''; try { _fbm=foBoxPrintIssue(); } catch(e){ console.warn('frame-out check failed:', e); } // 12-23a
+  if(_fbm){ toast('Frame-out \u2014 fix it first: '+_fbm.charAt(0).toUpperCase()+_fbm.slice(1),'err'); var _fbl=G('acl'); if(_fbl){ try{ _fbl.scrollIntoView({block:'center'}); }catch(e){} } return true; }
   var msg=''; try { msg=ovlPrintIssue(); } catch(e){ console.warn('opening fit check failed:', e); }
   if(!msg){
     // CCI: certified roll-up doors need a walk-in door (CCI latch sheet 11/10/26) - same documents blocked
@@ -12345,7 +12611,7 @@ function collectQuoteData(){
     var d = {};
     // fo-loc = the wall a framed opening sits on; was missing, so loads reverted
     // every framed opening to the first wall (Front Gable End).
-    ['act','acq','acp','fo-cw','fo-ch','fo-unit','fo-disp-unit','fo-sill','fo-sf','fo-loc'].forEach(function(cls){
+    ['act','acq','acp','fo-cw','fo-ch','fo-unit','fo-disp-unit','fo-sill','fo-sf','fo-loc','fo-kind'].forEach(function(cls){ // fo-kind: 12-23a (frame-outs only)
       var f=el.querySelector('.'+cls); if(f) d[cls]=f.value;
     });
     // Position rows (placement along the wall) — same as doors/windows/roll-ups.
@@ -13217,7 +13483,7 @@ function _restoreQuoteDataImpl(data, opts){
   // Step 9: Clear and restore additional components
   var acl=G('acl'); if(acl) acl.innerHTML='';
   (data.addcomps||[]).forEach(function(d){
-    aAC();
+    aAC(d['fo-kind']!=null?'fo':(d.act===''?'new':'all')); // 12-23a: a saved frame-out reopens as one (even one never picked); a blank new component stays blank; any other row with the full list (as before)
     var entries=document.querySelectorAll('.ace.entry');
     var el=entries[entries.length-1];
     _ovlApply(el,d); // no-overlap: saved age / keep mark
@@ -13232,6 +13498,7 @@ function _restoreQuoteDataImpl(data, opts){
     var foLocEl=el.querySelector('.fo-loc'); if(foLocEl&&d['fo-loc']){ _ensureLocOpt(foLocEl, d['fo-loc']); foLocEl.value=d['fo-loc']; }
     var foDuEl=el.querySelector('.fo-disp-unit'); if(foDuEl&&d['fo-disp-unit']) foDuEl.value=d['fo-disp-unit'];
     var foSlEl=el.querySelector('.fo-sill'); if(foSlEl&&d['fo-sill']!==undefined&&d['fo-sill']!=='') foSlEl.value=d['fo-sill'];
+    if(d['fo-kind']!=null) foBoxRestore(el,d); // 12-23a
     // Rebuild + restore placement rows for framed openings (act starts with "Framed Opening").
     if(actEl && actEl.value.indexOf('Framed Opening')===0){
       var foQty=parseInt(d.acq)||1;
@@ -13906,7 +14173,7 @@ async function printQuote(){
     var qty=parseInt(el.querySelector('.acq').value)||1;
     var unitP=acCompUnit(comp, el);
     // Append wall location to framed opening label on quote
-    var compLabel = comp;
+    var compLabel = foBoxLabel(el) || comp; // 12-23a: a frame-out prints what it is + its size
     var foLocRow = el.querySelector('.fo-loc-row');
     if(foLocRow && !foLocRow.classList.contains('hidden')){
       var foLocEl = el.querySelector('.fo-loc');
@@ -15798,7 +16065,7 @@ async function printContract(){
     var isCustomNote=(comp==='Custom \u2014 see notes');
     var isCustomSize=(comp.indexOf('(Custom Size)')>=0);
     // Append wall location to framed opening label
-    var compLabel=comp;
+    var compLabel=foBoxLabel(el)||comp; // 12-23a
     var foLocRow=el.querySelector('.fo-loc-row');
     if(foLocRow && !foLocRow.classList.contains('hidden')){
       var foLocEl=el.querySelector('.fo-loc');
@@ -19333,6 +19600,7 @@ rc = function(){
   try { ovlRefresh(); } catch(e){ console.warn('ovlRefresh failed:', e); }
   // CCI walk-in door rule flag (cciWalkRefresh). Never changes a value - no price effect.
   try { cciWalkRefresh(); } catch(e){ console.warn('cciWalkRefresh failed:', e); }
+  try { foBoxRefreshAll(); } catch(e){ console.warn('foBoxRefreshAll failed:', e); } // 12-23a: frame-out boxes (never a value - no price effect)
   _origRC2();
   } finally { _ovlPassDepth--; if(!_ovlPassDepth) _ovlPassModel=null; }
 };
@@ -20870,7 +21138,7 @@ function shown(el){ return !!el && !el.classList.contains('hidden') && el.style.
 function inlineShown(el){ return !!el && !!el.style.display && el.style.display!=='none'; }
 function hasOpt(sel,v){ return !!sel && Array.prototype.some.call(sel.options,function(o){ return o.value===v; }); }
 function locSel(el,k){ return el.querySelector(KINDS[k].loc); }
-function isFO(el){ var a=el.querySelector('.act'); return !!a && a.value.indexOf('Framed Opening')===0; }
+function isFO(el){ if(el && el.classList && el.classList.contains('fo-box')) return true; var a=el.querySelector('.act'); return !!a && a.value.indexOf('Framed Opening')===0; } // 12-23a: a frame-out is on its wall from the start
 function entriesOf(k){ var c=$(KINDS[k].cont); if(!c) return []; return Array.prototype.filter.call(c.children,function(n){ return n.classList&&n.classList.contains(k)&&n.classList.contains('entry'); }); }
 
 /* 3D: turn the camera of the build page (parent window) to a wall — the shell's own goToView. Silent when not in the build page. */
@@ -21039,13 +21307,25 @@ function describe(el,k){
     var key=(q('.act')||{}).value||'';
     d.qty=parseInt((q('.acq')||{}).value)||1;
     d.title=(d.qty>1?d.qty+' × ':'')+(key||'Component');
-    if(isFO(el)){
+    if(el.classList.contains('fo-box')){ // 12-23a: + Frame out
+      var fk=FO_KINDS[foKindOf(el)];
+      d.kind='Frame out';
+      d.wall=wallOf((q('.fo-loc')||{}).value);
+      if(!fk){ d.title='Frame out'; d.bad.push('pick what it\u2019s for'); }
+      else {
+        var fs=foCustomFeet(el); d.title=(d.qty>1?d.qty+' × ':'')+fk.label+' · '+ft(fs.w)+' × '+ft(fs.h);
+        if(fk===FO_KINDS.window) d.sub.push(ft(foSillFt(el))+' off the floor');
+        var pt0=posText(el); if(pt0) d.sub.push(pt0);
+        var tn0=trussNote(el); if(tn0) d.warn.push(tn0);
+        foBoxIssues(el).forEach(function(i){ if(!i.ovl) (i.warn?d.warn:d.bad).push(i.short||i.msg); });
+      }
+    } else if(isFO(el)){
       d.kind='Framed opening';
       d.wall=wallOf((q('.fo-loc')||{}).value);
       var pt3=posText(el); if(pt3) d.sub.push(pt3);
       var tn3=trussNote(el); if(tn3) d.warn.push(tn3);
     } else { d.wall=null; d.locText='Whole building'; d.sub.push('not on a wall'); }
-    var acp=q('.acp'); if(acp&&shown(q('.acp-row'))&&!(parseFloat(acp.value)>0)&&!(acCustomBook(key, el)>0)) d.warn.push('enter the custom price');
+    var acp=el.classList.contains('fo-box')?null:q('.acp'); if(acp&&shown(q('.acp-row'))&&!(parseFloat(acp.value)>0)&&!(acCustomBook(key, el)>0)) d.warn.push('enter the custom price'); // 12-23a: a frame-out says it itself
   }
   // No-overlap rule: the program's flag on this entry (ovlRefresh) turns the card red with the reason.
   if(k!=='lte'){ var ow=el.querySelector(':scope > .ovl-warn'); if(ow) d.bad.unshift(ow.getAttribute('data-why')||'overlaps another opening — see card'); }
@@ -21392,9 +21672,10 @@ D.addEventListener('change',function(e){
 
 /* ---------- add to the picked wall: the program's own add function, then its location field + change event ---------- */
 function addItem(k){
+  var fo=(k==='fo'); if(fo) k='ace'; // 12-23a: "+ Frame out" makes a Section 10 entry (.ace) in frame-out mode
   var w=W[S.wall]; if(!w) return;
   if(k==='lte'&&!w.lt) return;
-  var fn=window[KINDS[k].add]; if(typeof fn!=='function') return;
+  var fn=window[fo?'aFO':KINDS[k].add]; if(typeof fn!=='function') return;
   ALL_OPEN=false;
   // The program's own add (aRUD / aWTD / aWIN) puts the new opening on THIS wall and runs its no-overlap check
   // (ovlAfterAdd): it lands clear of the openings already there, or it is refused with a toast and taken back out —
@@ -21434,7 +21715,7 @@ function build(){
     '<p class="s5-lede">Pick a wall, add to it, then open a card to fine-tune it.</p>'+
     '<div class="s5-tiles" role="radiogroup" aria-label="Wall">'+WALLS.map(tileHTML).join('')+'</div>'+
     '<div class="s5-addto">Add to <b id="s5-addw">front gable</b></div>'+
-    '<div class="s5-adds">'+ORDER.map(function(k){ return '<button type="button" class="s5-add" data-kind="'+k+'" style="--kc:var(--k'+k+')"><span class="s5-plus" aria-hidden="true">+</span>'+KINDS[k].btn+'</button>'; }).join('')+'</div>'+
+    '<div class="s5-adds">'+['re','we','ne','fo','lte','ace'].map(function(k){ return '<button type="button" class="s5-add" data-kind="'+k+'" style="--kc:var(--k'+(k==='fo'?'ace':k)+')"><span class="s5-plus" aria-hidden="true">+</span>'+(k==='fo'?'Frame out':KINDS[k].btn)+'</button>'; }).join('')+'</div>'+ // 12-23a: + Frame out
     '<div class="s5-hint" id="s5-hint" aria-live="polite"></div>'+
     '<div class="s5-notes" id="s5-notes-top"></div>'+
     '<div class="s5-lhead"><span class="s5-count" id="s5-count">All items (0)</span><div class="s5-tools"><label class="s5-chk"><input type="checkbox" id="s5-only"> This wall only</label><button type="button" class="s5-link" data-act="collapse">Collapse all</button><button type="button" class="s5-link" data-act="expand">Expand all</button></div></div>'+

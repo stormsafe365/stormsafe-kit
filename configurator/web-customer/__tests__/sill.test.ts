@@ -95,7 +95,8 @@ describe('normalizeDesign keeps a window height off the floor', () => {
     expect(n.openings[0]).toMatchObject({ sill: 2, h: 3 });
     // 12′ wall: 12 − 3 − 0.3 = 8.7 → 8.5; the 3′ opening still fits under it
     expect(n.openings[1]).toMatchObject({ sill: 8.5, h: 3 });
-    expect(n.openings[2]).toMatchObject({ sill: 0, h: 3, frame: 'door' });
+    // an older link's door-type one: a walk-in door frame-out by its size (4′ × 3′), on the floor (12/23/26)
+    expect(n.openings[2]).toMatchObject({ sill: 0, h: 3, frame: 'walk' });
     expect(normalizeDesign(n, false)).toEqual(n);
   });
 

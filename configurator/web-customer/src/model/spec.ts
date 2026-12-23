@@ -44,7 +44,10 @@ export function partText(o: WebOpening | WebLeanToOpening): string {
   }
   if (o.kind === 'walk') return `Walk-in door ${inchLabel(o.w)} × ${inchLabel(o.h)}, ${walkDoorType(o.style)?.name ?? 'Standard, white'}`;
   if (o.kind === 'window') return `Window ${inchLabel(o.w)} × ${inchLabel(o.h)}, ${windowType(o.style)?.name ?? 'White'}`;
-  return `Framed opening (${o.frame === 'window' ? 'window' : 'door'}) ${ftIn(o.w)} W × ${ftIn(o.h)} H, customer-supplied unit`;
+  // its type (12/23/26: window / walk-in door / garage door / custom); a door-type one from before reads as it did
+  if (o.frame === 'custom') return `Framed opening (custom, no door) ${ftIn(o.w)} W × ${ftIn(o.h)} H`;
+  const what = o.frame === 'window' ? 'window' : o.frame === 'walk' ? 'walk-in door' : o.frame === 'garage' ? 'garage door' : 'door';
+  return `Framed opening (${what}) ${ftIn(o.w)} W × ${ftIn(o.h)} H, customer-supplied unit`;
 }
 
 const sillText = (o: WebOpening | WebLeanToOpening) => (o.sill > 0.05 ? `, sill ${ftIn(o.sill)}` : '');

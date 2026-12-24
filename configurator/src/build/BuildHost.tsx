@@ -315,9 +315,11 @@ function readOpenings(
   win.document.querySelectorAll('.ace').forEach((el) => {
     const comp = lv(el, '.act');
     if (comp.indexOf('Framed Opening') < 0) return;
-    const locRow = el.querySelector('.fo-loc-row');
-    if (!locRow || locRow.classList.contains('hidden')) return;
+    // The program's wall-first UI hides the old .fo-loc-row but keeps .fo-loc in
+    // sync, so the row's visibility says nothing about whether a wall is picked.
+    if (!el.querySelector('.fo-loc')) return;
     const loc = lv(el, '.fo-loc');
+    if (!loc) return;
     const qty = qv(el, '.acq', 1);
     // Window frame-outs have an adjustable sill (.fo-sill); standard 4'2".
     const sillIn = fnum(el, '.fo-sill');

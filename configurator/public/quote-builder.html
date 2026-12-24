@@ -140,22 +140,40 @@ body.s5-new .s5-card .row .ltoff-wrap .ltoff-ref{width:auto!important}
 .pos-toggle{display:flex;border:1px solid var(--bv);border-radius:4px;overflow:hidden}
 .pos-toggle button{border:none;padding:3px 8px;font-size:14px;font-weight:600;cursor:pointer;background:var(--d4);color:var(--mt)}
 .pos-toggle button.active{background:var(--t2);color:var(--d)}
-/* 12-23a: + Add Frame Out */
-.fo-head{font-size:12px;font-weight:700;color:var(--t);letter-spacing:.5px;text-transform:uppercase;margin:0 26px 7px 0}
-.fo-kinds{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:0 0 7px}
-.fo-kb{border:1px solid var(--bv);border-radius:6px;background:var(--d3);color:var(--tx);padding:9px 4px;font-size:14px;font-weight:600;cursor:pointer;font-family:var(--b),Arial,sans-serif;line-height:1.2}
-.fo-kb:hover{border-color:var(--t)}
-.fo-kb.on{background:var(--t2);border-color:var(--t);color:var(--d)}
-.fo-kb:focus-visible{outline:2px solid var(--t);outline-offset:1px}
-.fo-hint{font-size:12px;color:var(--sb);margin:0 0 6px;line-height:1.4}
-.fo-price{margin:6px 0 5px;padding:7px 9px;border-left:3px solid var(--t);background:var(--tbg);border-radius:0 5px 5px 0;font-size:13px;color:var(--tx);line-height:1.45}
-.fo-price b{color:var(--t)}
-.fo-price.need{border-left-color:#f59e0b;background:rgba(245,158,11,.12)}
+/* 12-23a: + Add Frame Out - 12-23a look B (owner 12/24/26): one line each */
+.fo-line{display:flex;flex-wrap:wrap;align-items:flex-end;gap:6px;padding-right:24px}
+body.s5-new .fo-line{padding-right:0}
+.fo-f{display:flex;flex-direction:column;gap:3px;min-width:0;margin:0}
+.fo-f>span{font-size:11.5px;color:var(--sb);font-weight:500;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fo-f select,.fo-f input{height:34px;box-sizing:border-box;width:100%;border:1px solid var(--bv);border-radius:5px;padding:5px 7px;font-size:14px;color:var(--tx);background:var(--d3);font-family:var(--b),Arial,sans-serif;outline:none}
+.fo-f select:focus,.fo-f input:focus{border-color:var(--t)}
+.fo-f select option{background:var(--d4);color:var(--tx)}
+.fo-f select option:disabled{color:var(--mt)}
+.fo-f-kind{flex:0 0 128px}.fo-loc-row{flex:0 0 140px}.fo-f-n{flex:0 0 58px}.fo-f-u{flex:0 0 50px}.fo-sill-row{flex:0 0 84px}.fo-f-q{flex:0 0 52px}
+.fo-custom-size-box{display:contents}
+.fo-x{flex:none;align-self:flex-end;line-height:34px;color:var(--sb);font-size:13px}
+.fo-pcell{flex:1 0 60px;align-items:flex-end;text-align:right}
+.fo-pval{display:block;height:34px;line-height:34px;font-size:15px;font-weight:700;color:var(--t);white-space:nowrap}
+.fo-pval.none{color:var(--mt);font-weight:500}
+.fo-pval.need{color:#fbbf24;font-size:13px}
+.fo-price{margin:5px 0 0;font-size:12px;color:var(--sb);line-height:1.4}
+.fo-price b{color:var(--tx);font-weight:600}
+.fo-price.need{color:#fbbf24}
+.fo-sub{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;margin-top:6px}
+.fo-sub .fo-f{flex-direction:row;align-items:center;gap:6px}
+.fo-sub .fo-f select,.fo-sub .fo-f input{height:30px;width:auto;padding:3px 7px;font-size:13px}
+.fo-sub .acp-row input{width:90px}
+.fo-box .pos-section{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:0}
+.fo-box .pos-section:not(:empty)::before{content:"Position \2014  feet from the end you pick (blank = auto)";width:100%;font-size:11.5px;color:var(--sb);font-weight:500}
+.fo-box .pos-row{margin:0;font-size:13px;gap:5px}
+.fo-box .pos-row label{width:auto;font-size:12.5px}
+.fo-box .pos-row input[type=number]{width:58px;font-size:13px;padding:3px 6px;background:var(--d3)}
+.fo-box .pos-toggle button{font-size:12px;padding:3px 7px}
+.fo-hint{font-size:12px;color:var(--sb);margin:6px 0 0;line-height:1.4}
+.fo-todo{margin:5px 0 0;font-size:12px;color:#fbbf24;line-height:1.4}
 .fo-bad{margin:5px 0;padding:6px 9px;background:#fee2e2;color:#991b1b;border-left:3px solid #dc2626;border-radius:0 4px 4px 0;font-size:12.5px;line-height:1.45}
 .fo-bad.wn{background:rgba(245,158,11,.14);color:#fbbf24;border-left-color:#f59e0b}
 .fo-fix{display:inline-block;margin:4px 6px 0 0;padding:2px 9px;border:1px solid #dc2626;border-radius:4px;background:#fff;color:#991b1b;font-weight:700;cursor:pointer;font-size:12px;font-family:var(--b),Arial,sans-serif}
-body.s5-new .fo-head{display:none}
-@media(max-width:480px){.fo-kinds{grid-template-columns:repeat(2,1fr)}}
 /* Blueprint toggle */
 .bvt-bar{display:flex;gap:8px;margin-bottom:14px}
 .bvt-btn{padding:7px 16px;border-radius:5px;font-family:var(--h);font-size:8px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;border:1px solid var(--bv);background:var(--d4);color:var(--mt);cursor:pointer;transition:all .2s}
@@ -9262,7 +9280,7 @@ function acCustomBook(comp, el){
 // Unit price of an additional component - ONE function for gAC, the quote PDF and the contract: the catalog / book
 // price; custom sizes and "Custom — see notes" take the typed price (a blank one: acCustomBook).
 function acCompUnit(comp, el){
-  if(foIsBox(el)) return foKindOf(el)?foBoxUnit(el).p:0; // 12-23a: + Add Frame Out
+  if(foIsBox(el)) return (foKindOf(el)&&foBoxSized(el))?foBoxUnit(el).p:0; // 12-23a: + Add Frame Out (look B: nothing until its width and height are typed)
   var u=acUnitPrice(comp, el);
   if(comp==='Custom — see notes' || comp.indexOf('(Custom Size)')>=0){
     var _ap=el && el.querySelector('.acp');
@@ -9370,61 +9388,58 @@ function acOptsHTML(mode){
   }).join('');
 }
 function aFO(){
+  // 12-23a look B (owner 12/24/26): one line - what it's for, wall, width, height, unit, (window: off the floor), qty,
+  // price; positions / side frame / a typed price on a small line under it. Width + height start EMPTY.
   var d=document.createElement('div');
   d.className='ace entry fo-box';
   d.dataset.acMode='fo';
   d.innerHTML=
-    '<div class="fo-head">Frame out</div>'+
-    '<input type="hidden" class="fo-kind" value="">'+
-    '<div class="fo-kinds" role="group" aria-label="What the frame-out is for">'+
-      FO_ORDER.map(function(k){ return '<button type="button" class="fo-kb" data-kind="'+k+'" aria-pressed="false" onclick="foPickKind(this)">'+FO_KINDS[k].label+'</button>'; }).join('')+
-    '</div>'+
-    '<div class="fo-hint">An opening framed for a door or window you supply. Roll-up doors, walk doors and windows from the manufacturer have their own sections.</div>'+
-    '<div class="fo-body hidden">'+
-      '<div class="row fo-act-row hidden"><label>Component</label><select class="act" onchange="updACPrice(this)">'+acOptsHTML('fo')+'</select></div>'+
-      '<div class="row fo-loc-row"><label>Wall</label>'+
+    '<div class="fo-line">'+
+      '<label class="fo-f fo-f-kind"><span>Frame out for</span><select class="fo-kind" onchange="foPickKind(this)"><option value="" disabled selected>Pick one\u2026</option>'+
+      FO_ORDER.map(function(k){ return '<option value="'+k+'">'+FO_KINDS[k].label+'</option>'; }).join('')+'</select></label>'+
+      '<label class="fo-f fo-loc-row"><span>Wall</span>'+
       '<select class="fo-loc" onchange="refreshPosLabels(this.closest(\'.ace\'));foSfVis(this.closest(\'.ace\'));rc()">'+
       '<option>Front Gable End</option><option>Back Gable End</option><option>Left Eave Side</option><option>Right Eave Side</option>'+
-      '</select></div>'+
-      '<div class="fo-custom-size-box">'+
-        '<div class="row"><label>Measure in</label><select class="fo-unit" onchange="foUnitChange(this)"><option value="ft">Feet</option><option value="in">Inches</option></select></div>'+
-        '<div class="row fo-cw-row"><label class="fo-cw-label">Opening Width (ft)</label><input type="number" class="fo-cw" min="1" max="20" step="0.5" oninput="foSized(this)"></div>'+
-        '<div class="row fo-ch-row"><label class="fo-ch-label">Opening Height (ft)</label><input type="number" class="fo-ch" min="1" max="20" step="0.5" oninput="foSized(this)"></div>'+
-      '</div>'+
-      '<div class="row fo-sill-row hidden"><label>Height off the floor (ft)</label><input type="number" class="fo-sill" value="4.17" min="0" max="30" step="0.25" oninput="rc()" title="Bottom of the window opening off the floor - standard 4&#39;2&#34; (4.17 ft)"></div>'+
-      '<div class="row"><label>Quantity</label><select class="acq" onchange="updFOPosIfNeeded(this.closest(\'.ace\'));rc()">'+
-      [1,2,3,4,5,6].map(function(n){ return '<option value="'+n+'">'+n+'</option>'; }).join('')+'</select></div>'+
-      '<div class="row fo-sf-row hidden"><label>Side Frame(s)</label><select class="fo-sf" onchange="rc()"><option value="0">None</option><option value="1">1 (+$150)</option></select></div>'+
-      '<input type="hidden" class="fo-disp-unit" value="ft">'+
+      '</select></label>'+
+      '<span class="fo-custom-size-box">'+
+        '<label class="fo-f fo-f-n fo-cw-row"><span class="fo-cw-label">Width</span><input type="number" class="fo-cw" min="1" max="20" step="0.5" oninput="foSized(this)" aria-label="Opening width"></label>'+
+        '<span class="fo-x" aria-hidden="true">\u00d7</span>'+
+        '<label class="fo-f fo-f-n fo-ch-row"><span class="fo-ch-label">Height</span><input type="number" class="fo-ch" min="1" max="20" step="0.5" oninput="foSized(this)" aria-label="Opening height"></label>'+
+        '<label class="fo-f fo-f-u"><span>Unit</span><select class="fo-unit" onchange="foUnitChange(this)" aria-label="Width and height in feet or inches"><option value="ft">ft</option><option value="in">in</option></select></label>'+
+      '</span>'+
+      '<label class="fo-f fo-sill-row hidden" title="Bottom of the window opening off the floor - standard 4&#39;2&#34; (4.17 ft)"><span>Off floor (ft)</span><input type="number" class="fo-sill" value="4.17" min="0" max="30" step="0.25" oninput="rc()" aria-label="Window height off the floor (ft)"></label>'+
+      '<label class="fo-f fo-f-q"><span>Qty</span><select class="acq" onchange="updFOPosIfNeeded(this.closest(\'.ace\'));rc()">'+
+      [1,2,3,4,5,6].map(function(n){ return '<option value="'+n+'">'+n+'</option>'; }).join('')+'</select></label>'+
+      '<div class="fo-f fo-pcell"><span>Price</span><b class="fo-pval none">\u2014</b></div>'+
+    '</div>'+
+    '<div class="fo-price hidden" aria-live="polite"></div>'+
+    '<div class="fo-sub hidden">'+
+      '<div class="row fo-act-row hidden"><label>Component</label><select class="act" onchange="updACPrice(this)">'+acOptsHTML('fo')+'</select></div>'+
       '<div class="pos-section fo-pos-section"></div>'+
-      '<div class="fo-price hidden" aria-live="polite"></div>'+
-      '<div class="row acp-row hidden"><label>CCI\u2019s price ($ each)</label><input type="number" class="acp" placeholder="type it" min="0" oninput="rc()"></div>'+
-      '<div class="fo-bad-box" aria-live="polite"></div>'+
-    '</div>';
+      '<label class="fo-f fo-sf-row hidden"><span>Side frame(s)</span><select class="fo-sf" onchange="rc()"><option value="0">None</option><option value="1">1 (+$150)</option></select></label>'+
+      '<label class="fo-f acp-row hidden"><span>CCI\u2019s price ($ each)</span><input type="number" class="acp" placeholder="type it" min="0" oninput="rc()"></label>'+
+    '</div>'+
+    '<input type="hidden" class="fo-disp-unit" value="ft">'+
+    '<div class="fo-hint">An opening framed for a door or window you supply. Roll-up doors, walk doors and windows from the manufacturer have their own sections.</div>'+
+    '<div class="fo-bad-box" aria-live="polite"></div>';
   d.appendChild(mkRm('.ace'));
   G('acl').appendChild(d);
+  foApplyUnit(d);
   rc();
   return d;
 }
 // The rep typed a size: it stays when they switch what the frame-out is for.
 function foSized(inp){ var el=inp&&inp.closest('.ace'); if(el) el.dataset.foSized='1'; rc(); }
-function foPickKind(btn){
-  var el=btn&&btn.closest('.ace'); if(!foIsBox(el)) return;
-  var k=btn.getAttribute('data-kind'), K=FO_KINDS[k]; if(!K) return;
-  var ki=el.querySelector('.fo-kind'); if(!ki || ki.value===k) return;
-  var first=!ki.value;
-  ki.value=k;
-  if(el.dataset.foSized!=='1'){
-    // an untouched size takes this kind's usual one - never taller than the wall allows
-    var u=el.querySelector('.fo-unit'), kk=(u&&u.value==='in')?12:1, L=foBoxLimits(el,k), h=K.h;
-    if(L.bh>0){ var room=L.maxTop-(k==='window'?foSillFt(el):0); if(room>=1 && h>room) h=Math.floor(room*2)/2; }
-    el.querySelector('.fo-cw').value=String(Math.round(K.w*kk*100)/100);
-    el.querySelector('.fo-ch').value=String(Math.round(h*kk*100)/100);
-  }
-  if(first) el.dataset.ovlSeq=String(++_ovlSeqN); // the newest opening on its wall: if it doesn't fit, IT is flagged
-  var a=el.querySelector('.act'); a.value=K.act;
+function foPickKind(sel){
+  var el=sel&&sel.closest('.ace'); if(!foIsBox(el)) return;
+  var K=FO_KINDS[sel.value]; if(!K) return;
+  var a=el.querySelector('.act'); if(!a || a.value===K.act) return;
+  if(!a.value) el.dataset.ovlSeq=String(++_ovlSeqN); // the newest opening on its wall: if it doesn't fit, IT is flagged
+  a.value=K.act;
   updACPrice(a); // its rows + positions, then rc()
 }
+// Both the width and the height are typed (12-23a look B: they start empty - nothing is priced until then).
+function foBoxSized(el){ return parseFloat((el.querySelector('.fo-cw')||{}).value)>0 && parseFloat((el.querySelector('.fo-ch')||{}).value)>0; }
 // Height limits (CCI Dealer Handbook p17 / p22): on a side (eave) wall a walk-in door frame-out needs the building 1'
 // taller than it, a garage door 2' (header + door barrel); windows / custom keep 1' under the eave too. On an end (and
 // the partition) the top stays at or under the legs.
@@ -9470,9 +9485,9 @@ function foBoxUnit(el){
 // Rule breaks on a frame-out: [{msg, short, fix:[{t:'w'|'h'|'sill', v, label}], warn, price, ovl}].
 function foBoxIssues(el){
   var out=[], k=foKindOf(el), K=FO_KINDS[k];
-  if(!K){ out.push({msg:'Pick what this frame-out is for (window, walk-in door, garage door or custom), or remove it.', short:'pick what it\u2019s for'}); return out; }
+  if(!K){ out.push({msg:'Pick what this frame-out is for (window, walk-in door, garage door or custom), or remove it.', short:'pick what it\u2019s for', todo:true}); return out; }
   var cw=parseFloat((el.querySelector('.fo-cw')||{}).value), ch=parseFloat((el.querySelector('.fo-ch')||{}).value);
-  if(!(cw>0) || !(ch>0)){ out.push({msg:'Type its width and height.', short:'type its width and height'}); return out; }
+  if(!(cw>0) || !(ch>0)){ out.push({msg:'Type its width and height.', short:'type its width and height', todo:true}); return out; }
   var s=foCustomFeet(el), w=s.w, h=s.h, L=foBoxLimits(el,k), E=1e-6;
   if(w>FO_MAX_W+E) out.push({msg:'Too wide: frame-outs go up to 20\u2032 wide.'+(L.eave?'':' For a wider opening on an end, make that end Gable Only or a half end in Section 4 instead.'), short:'over 20\u2032 wide', fix:[{t:'w', v:FO_MAX_W, label:'Use 20\u2032 wide'}]});
   if(L.bh>0){
@@ -9538,36 +9553,51 @@ function foBoxPrintIssue(){
   return '';
 }
 // Every rc() pass: the box shows what it is, its price and what is wrong. Never changes a price input.
+// 12-23a look B: the price sits at the end of the line ("—" until the width and height are typed); the line under it
+// says why that price.
 function foBoxSync(el){
-  var k=foKindOf(el), K=FO_KINDS[k];
-  el.querySelectorAll('.fo-kb').forEach(function(b){ var on=b.getAttribute('data-kind')===k; b.classList.toggle('on',on); b.setAttribute('aria-pressed',on?'true':'false'); });
-  var body=el.querySelector('.fo-body'); if(body) body.classList.toggle('hidden',!K);
+  var k=foKindOf(el), K=FO_KINDS[k], sized=foBoxSized(el);
   var hint=el.querySelector('.fo-hint'); if(hint) hint.classList.toggle('hidden',!!K);
   var du=el.querySelector('.fo-disp-unit'), un=el.querySelector('.fo-unit'); if(du && un && du.value!==un.value) du.value=un.value;
   // CCI: the side-opening price covers the framing - no side frame is charged (foSfVis), so no truss / side-frame note
   var tw=el.querySelector(':scope > .truss-warn'); if(tw && ACTIVE_MFR==='CCI' && tw.style.display!=='none') tw.style.display='none';
   var mn=foMfrName(), P=K?foBoxUnit(el):null, qty=parseInt((el.querySelector('.acq')||{}).value)||1;
+  var on=!!(K && sized && P && !P.over);
   var ar=el.querySelector('.acp-row');
   if(ar){
-    ar.classList.toggle('hidden',!(K && P.need));
-    var al=ar.querySelector('label'), lt=mn+'\u2019s price ($ each)'; if(al && al.textContent!==lt) al.textContent=lt;
+    ar.classList.toggle('hidden',!(on && P.need));
+    var al=ar.querySelector('span'), lt=mn+'\u2019s price ($ each)'; if(al && al.textContent!==lt) al.textContent=lt;
     var ap=ar.querySelector('.acp'); if(ap && ap.placeholder!=='type it') ap.placeholder='type it';
+  }
+  var pv=el.querySelector('.fo-pval');
+  if(pv){
+    var pt='\u2014', pc='fo-pval none';
+    if(on){ if(P.p>0){ pt=fC(P.p*qty); pc='fo-pval'; } else { pt='Type price'; pc='fo-pval need'; } }
+    if(pv.textContent!==pt) pv.textContent=pt;
+    if(pv.className!==pc) pv.className=pc;
   }
   var pr=el.querySelector('.fo-price');
   if(pr){
     var ph='';
-    if(K && !P.over){
+    if(on){
       if(!P.need) ph='<b>'+fC(P.p)+'</b> each \u2014 '+_ovlEsc(P.why)+(qty>1?(' \u00b7 '+qty+' \u00d7 '+fC(P.p)+' = <b>'+fC(P.p*qty)+'</b>'):'');
-      else if(P.p>0) ph='<b>'+fC(P.p)+'</b> each \u2014 '+mn+'\u2019s price, typed below (no book price for this size)'+(qty>1?(' \u00b7 '+qty+' \u00d7 '+fC(P.p)+' = <b>'+fC(P.p*qty)+'</b>'):'');
-      else ph='No '+mn+' book price for this '+_ovlEsc(K.noun)+' \u2014 type '+mn+'\u2019s price below.';
+      else if(P.p>0) ph='<b>'+fC(P.p)+'</b> each \u2014 '+mn+'\u2019s price, typed (no book price for this size)'+(qty>1?(' \u00b7 '+qty+' \u00d7 '+fC(P.p)+' = <b>'+fC(P.p*qty)+'</b>'):'');
+      else ph='No '+mn+' book price for this '+_ovlEsc(K.noun)+' \u2014 type '+mn+'\u2019s price in the box.';
     }
     pr.classList.toggle('hidden',!ph);
-    pr.classList.toggle('need',!!(K && P.need && !(P.p>0)));
+    pr.classList.toggle('need',!!(on && P.need && !(P.p>0)));
     if(pr.innerHTML!==ph) pr.innerHTML=ph;
+  }
+  var sub=el.querySelector('.fo-sub');
+  if(sub){
+    var sf=el.querySelector('.fo-sf-row');
+    var vis=!!el.querySelector('.fo-pos-section .pos-row') || !!(sf && !sf.classList.contains('hidden')) || !!(ar && !ar.classList.contains('hidden'));
+    sub.classList.toggle('hidden',!vis);
   }
   var bx=el.querySelector('.fo-bad-box');
   if(bx){
     var html=(K?foBoxIssues(el):[]).filter(function(i){ return !i.price; }).map(function(i){
+      if(i.todo) return '<div class="fo-todo">'+_ovlEsc(i.msg)+'</div>';
       return '<div class="fo-bad'+(i.warn?' wn':'')+'">\u26a0 '+_ovlEsc(i.msg)+((i.fix&&i.fix.length)?('<br>'+i.fix.map(function(f){ return '<button type="button" class="fo-fix" data-t="'+f.t+'" data-v="'+f.v+'" onclick="foFix(this)">'+_ovlEsc(f.label)+'</button>'; }).join('')):'')+'</div>';
     }).join('');
     if(bx.innerHTML!==html) bx.innerHTML=html;
@@ -9683,12 +9713,13 @@ function foSfVis(entry){
 function foApplyUnit(entry){
   var u=entry.querySelector('.fo-unit'); var inIn=u&&u.value==='in';
   var cwl=entry.querySelector('.fo-cw-label'), chl=entry.querySelector('.fo-ch-label');
-  if(cwl) cwl.textContent='Opening Width ('+(inIn?'in':'ft')+')';
-  if(chl) chl.textContent='Opening Height ('+(inIn?'in':'ft')+')';
+  var _fbL=foIsBox(entry); // 12-23a look B: the box's unit has its own dropdown
+  if(cwl) cwl.textContent=_fbL?'Width':'Opening Width ('+(inIn?'in':'ft')+')';
+  if(chl) chl.textContent=_fbL?'Height':'Opening Height ('+(inIn?'in':'ft')+')';
   var cw=entry.querySelector('.fo-cw'), ch=entry.querySelector('.fo-ch');
   var _fb=foIsBox(entry); // 12-23a: a frame-out: up to 20' wide (and up to 20' tall - the wall decides)
-  if(cw){ cw.step=inIn?'1':'0.5'; cw.max=inIn?(_fb?'240':'288'):(_fb?'20':'24'); cw.placeholder=inIn?'120':'10'; }
-  if(ch){ ch.step=inIn?'1':'0.5'; ch.max=inIn?(_fb?'240':'192'):(_fb?'20':'16'); ch.placeholder=inIn?'96':'8'; }
+  if(cw){ cw.step=inIn?'1':'0.5'; cw.max=inIn?(_fb?'240':'288'):(_fb?'20':'24'); cw.placeholder=_fb?'':(inIn?'120':'10'); }
+  if(ch){ ch.step=inIn?'1':'0.5'; ch.max=inIn?(_fb?'240':'192'):(_fb?'20':'16'); ch.placeholder=_fb?'':(inIn?'96':'8'); }
 }
 // User toggled the ft/in unit: convert the existing numbers so the physical size
 // is unchanged, then relabel + recalc.
@@ -21055,6 +21086,14 @@ body.s5-new .s5-card .pos-toggle{border-radius:6px;border-color:var(--bv)}
 body.s5-new .s5-card .pos-toggle button{padding:8px 8px;font-size:12px;white-space:nowrap;background:var(--d3);color:var(--sb);font-family:var(--b),Arial,sans-serif}
 body.s5-new .s5-card .pos-toggle button+button{border-left:1px solid var(--bv)}
 body.s5-new .s5-card .pos-toggle button.active{background:var(--t2);color:var(--d)}
+/* 12-23a look B: a frame-out card is one line */
+body.s5-new .s5-card.fo-box.s5-open{gap:8px}
+body.s5-new .s5-card.fo-box .fo-custom-size-box:not(.hidden){display:contents}
+body.s5-new .s5-card.fo-box .fo-bad-box:empty{display:none}
+body.s5-new .s5-card.fo-box .pos-section{flex-direction:row;flex-wrap:wrap;align-items:center;gap:4px 12px}
+body.s5-new .s5-card.fo-box .pos-section:not(:empty)::before{content:"Position \2014  feet from the end you pick (blank = auto)";width:100%;font-size:11.5px;margin:0}
+body.s5-new .s5-card.fo-box .pos-row input[type=number]{width:58px;min-height:30px;padding:3px 7px;font-size:13px}
+body.s5-new .s5-card.fo-box .pos-toggle button{padding:5px 7px}
 /* program notes inside a card: dark versions, orange for warnings, red for problems, never yellow */
 body.s5-new .s5-card .enote{font-size:12.5px;line-height:1.45;border-radius:0 6px 6px 0;padding:7px 10px}
 body.s5-new .s5-card .rlift,body.s5-new .s5-card .truss-warn,body.s5-new .s5-card .lt-sensei-note,body.s5-new .s5-card .lt-stor-note,body.s5-new .s5-card .lt-acc-warn,body.s5-new .s5-card .lt-conn-note[data-s5=warn]{
@@ -21311,13 +21350,13 @@ function describe(el,k){
       var fk=FO_KINDS[foKindOf(el)];
       d.kind='Frame out';
       d.wall=wallOf((q('.fo-loc')||{}).value);
-      if(!fk){ d.title='Frame out'; d.bad.push('pick what it\u2019s for'); }
+      if(!fk){ d.title='Frame out'; d.warn.push('pick what it\u2019s for'); } // 12-23a look B: a to-do (amber), still blocks printing
       else {
-        var fs=foCustomFeet(el); d.title=(d.qty>1?d.qty+' × ':'')+fk.label+' · '+ft(fs.w)+' × '+ft(fs.h);
+        var fs=foCustomFeet(el); d.title=(d.qty>1?d.qty+' × ':'')+fk.label+(foBoxSized(el)?(' · '+ft(fs.w)+' × '+ft(fs.h)):'');
         if(fk===FO_KINDS.window) d.sub.push(ft(foSillFt(el))+' off the floor');
         var pt0=posText(el); if(pt0) d.sub.push(pt0);
         var tn0=trussNote(el); if(tn0) d.warn.push(tn0);
-        foBoxIssues(el).forEach(function(i){ if(!i.ovl) (i.warn?d.warn:d.bad).push(i.short||i.msg); });
+        foBoxIssues(el).forEach(function(i){ if(!i.ovl) ((i.warn||i.todo)?d.warn:d.bad).push(i.short||i.msg); });
       }
     } else if(isFO(el)){
       d.kind='Framed opening';
